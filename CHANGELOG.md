@@ -3,6 +3,8 @@
 ## 0.3.2
 
 * make it possible to continue when no template fetch is possible
+* add option to skip check of local template
+* minor clean-ups
 
 ## 0.3.1
 

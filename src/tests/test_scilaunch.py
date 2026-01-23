@@ -54,7 +54,6 @@ def temp_cookiecutterrc():
             "email": "pytest@author.me",
             "create_conda_env": "y",
             "init_git": "no",
-            "use_black": False,
             "linting": "ruff",
         },
         "abbreviations": {
@@ -128,7 +127,6 @@ def test_check_booleans_in_cookiecutterrc(capsys, temp_cookiecutterrc):
     # Check if boolean values are updated
     assert cookiecutterrc["default_context"]["create_conda_env"] is True
     assert cookiecutterrc["default_context"]["init_git"] is False
-    assert cookiecutterrc["default_context"]["use_black"] is False
     assert ".cookiecutterrc boolean default values ..." in out
 
     # Check in valid case

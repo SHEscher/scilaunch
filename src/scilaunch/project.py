@@ -164,8 +164,9 @@ def is_git_repo_up_to_date(path) -> bool | None:
         additional_err_msg = (
             "\033[31mUnable to fetch data from remote repository! Check your internet connection!\033[0m"
         )
-        answer = input(additional_err_msg + "\033[33m\nDo you want to continue nonetheless [y/n]? \033[0m")
-        if answer.lower().startswith("y"):
+        if _check_str_to_bool(
+            input(additional_err_msg + "\033[33m\nDo you want to continue nonetheless [y/n]? \033[0m")
+        ):
             return None
         raise GitCommandError(str(e) + additional_err_msg) from e
     return repo.head.commit == upstream.refs.main.commit
@@ -198,11 +199,12 @@ def create(out_dir, create_cc_rc=True, verbose=False, **kwargs):
         if utd is None:
             print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
         elif not utd:
-            answer = input(
-                f"\033[33m\nYour local version of the '{template.name}' template is not up-to-date.\n"
-                f"Do you want to update it now [y/n]: \033[0m"
-            )
-            if answer.lower().startswith("y"):
+            if _check_str_to_bool(
+                input(
+                    f"\033[33m\nYour local version of the '{template.name}' template is not up-to-date.\n"
+                    f"Do you want to update it now [y/n]: \033[0m"
+                )
+            ):
                 # Run git pull
                 _ = Repo(template).remotes.origin.pull()
                 print(f"\033[32m\nUpdated local version of the '{template.name}' template.\n\033[0m")

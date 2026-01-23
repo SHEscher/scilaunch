@@ -147,7 +147,7 @@ def create_cookiecutterrc(verbose=False, **kwargs):
             print(f"\nUsing existing {COOKIECUTTERRC} to fill defaults.\n")
 
 
-def is_git_repo_up_to_date(path):
+def is_git_repo_up_to_date(path) -> bool | None:
     """
     Check whether the local git repository at the given path is up to date.
 
@@ -164,6 +164,9 @@ def is_git_repo_up_to_date(path):
         additional_err_msg = (
             "\033[31mUnable to fetch data from remote repository! Check your internet connection!\033[0m"
         )
+        answer = input(additional_err_msg + "\033[33m\nDo you want to continue nonetheless [y/n]? \033[0m")
+        if answer.lower().startswith("y"):
+            return None
         raise GitCommandError(str(e) + additional_err_msg) from e
     return repo.head.commit == upstream.refs.main.commit
 
@@ -191,12 +194,15 @@ def create(out_dir, create_cc_rc=True, verbose=False, **kwargs):
         # Check whether the template is up to date
         if verbose:
             print(f"Checking whether '{template.name}' template is up-to-date ...")
-        if not is_git_repo_up_to_date(path=template):  # run git fetch
+        utd = is_git_repo_up_to_date(path=template)  # run git fetch
+        if utd is None:
+            print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
+        elif not utd:
             answer = input(
                 f"\033[33m\nYour local version of the '{template.name}' template is not up-to-date.\n"
                 f"Do you want to update it now [y/n]: \033[0m"
             )
-            if "y" in answer.lower():
+            if answer.lower().startswith("y"):
                 # Run git pull
                 _ = Repo(template).remotes.origin.pull()
                 print(f"\033[32m\nUpdated local version of the '{template.name}' template.\n\033[0m")

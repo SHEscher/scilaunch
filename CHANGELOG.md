@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+* make it possible to continue when no template fetch is possible
+
 ## 0.3.1
 
 * add support up to Python 3.14

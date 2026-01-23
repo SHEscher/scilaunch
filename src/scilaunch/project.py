@@ -51,7 +51,7 @@ def _check_int_to_bool(val: float) -> bool | None:
     return None
 
 
-def check_booleans_in_cookiecutterrc():
+def check_booleans_in_cookiecutterrc() -> None:
     """Check the validity of the `.cookiecutterrc` file."""
     # Read .cookiecutterrc file (YAML)
     with COOKIECUTTERRC.open() as f:
@@ -92,7 +92,7 @@ def check_booleans_in_cookiecutterrc():
             yaml.dump(cookiecutterrc, f, sort_keys=False, indent=4)
 
 
-def create_cookiecutterrc(verbose=False, **kwargs):
+def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
     """
     Create the `.cookiecutterrc` file.
 

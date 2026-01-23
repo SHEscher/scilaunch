@@ -164,6 +164,7 @@ def test_create(temp_scilaunch_cache):
     project.create(
         out_dir=scilaunch_cache,
         create_cc_rc=False,
+        check_local_template=False,
         no_input=True,
         extra_context={
             "full_name": "test_author",

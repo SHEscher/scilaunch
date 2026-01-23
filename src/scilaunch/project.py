@@ -172,13 +172,14 @@ def is_git_repo_up_to_date(path) -> bool | None:
     return repo.head.commit == upstream.refs.main.commit
 
 
-def create(out_dir, create_cc_rc=True, verbose=False, **kwargs):
+def create(out_dir: str | Path, create_cc_rc: bool = True, check_local_template: bool = True, verbose: bool = False, **kwargs):
     """
     Create the research project structure based on the `research-project` template.
 
     :param out_dir: Path to the output directory.
     :type out_dir: str or pathlib.Path
     :param bool create_cc_rc: Whether to create the `.cookiecutterrc` file.
+    :param bool check_local_template: Whether to check if the local template is up to date.
     :param bool verbose: Whether to print verbose output.
     :param dict kwargs: Keyword arguments passed to `cookiecutter`.
     """
@@ -191,7 +192,7 @@ def create(out_dir, create_cc_rc=True, verbose=False, **kwargs):
     template = Path(path_to.templates.local.research_project).expanduser()
     if not template.exists():
         template = path_to.templates.remote.research_project
-    else:
+    elif check_local_template:
         # Check whether the template is up to date
         if verbose:
             print(f"Checking whether '{template.name}' template is up-to-date ...")
@@ -212,6 +213,8 @@ def create(out_dir, create_cc_rc=True, verbose=False, **kwargs):
                 print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
         elif verbose:
             print(f"Your local version of the '{template.name}' template seems to be up-to-date.\n")
+    else:
+        print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
 
     # Run cookiecutter on the template
     print("\033[4m\033[34m\nProvide information about your research project:\n\033[0m")

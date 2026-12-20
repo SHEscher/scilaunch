@@ -39,7 +39,6 @@ MANIFEST_HEADER = (
     "# [[examples]] lists the example files of the project template (path = SHA-256 at creation).\n"
     "# Run `scilaunch clean` to review and delete them. Remove an entry to keep a file as your own.\n\n"
 )
-LEFTOVERS = {".DS_Store", "__pycache__"}  # do not count as content when removing example directories
 
 # Files that are searched for references to example files (e.g., imports of an example module)
 SOURCE_SUFFIXES = {".py", ".ipynb", ".r", ".rmd", ".qmd", ".jl", ".m", ".sh", ".toml", ".yaml", ".yml", ".cfg"}
@@ -71,6 +70,32 @@ def load_manifest(root: Path) -> dict:
 def save_manifest(root: Path, manifest: dict) -> None:
     """Save the `.scilaunch` project file."""
     (root / MANIFEST_NAME).write_text(MANIFEST_HEADER + tomli_w.dumps(manifest), encoding="utf-8")
+
+
+def is_safe_entry(root: Path, entry: str) -> bool:
+    """
+    Check whether a path from the project file may be acted on.
+
+    `.scilaunch` travels with clones and is untrusted: an entry must be a relative path without '..' that stays
+    inside the project, and no component from the root down to the entry itself may be a symlink
+    (e.g., `data/` linked to a real dataset).
+    """
+    if not isinstance(entry, str) or "\0" in entry:
+        return False
+    posix, native = PurePosixPath(entry), Path(entry)
+    if posix.is_absolute() or native.anchor or not native.parts or ".." in posix.parts or ".." in native.parts:
+        return False
+    path = root
+    for part in native.parts:
+        path /= part
+        if path.is_symlink():
+            return False
+    return path.resolve().is_relative_to(root)
+
+
+def skip_message(entry: str) -> str:
+    """Return the message for an entry of the project file that is skipped as unsafe."""
+    return f"{YELLOW}Skipped '{entry}': it goes through a symlink or leaves the project.{RESET}"
 
 
 def file_hash(path: Path) -> str:
@@ -144,15 +169,56 @@ def reasons_to_ask(root: Path, file: str, sha: str, tracked: set[str], sources: 
     return reasons
 
 
-def remove_empty_dirs(root: Path, dirs: list[str]) -> None:
-    """Remove example directories that contain no files anymore (apart from caches & .DS_Store)."""
+def is_leftover(entry: os.DirEntry) -> bool:
+    """Check whether a directory entry does not count as content: a `.DS_Store` file or a `__pycache__` folder."""
+    if entry.name == ".DS_Store":
+        return entry.is_file(follow_symlinks=False)
+    if entry.name == "__pycache__" and entry.is_dir(follow_symlinks=False):
+        with os.scandir(entry.path) as cached:
+            return all(file.is_file(follow_symlinks=False) for file in cached)
+    return False
+
+
+def remove_if_emptied(directory: Path) -> None:
+    """Remove a directory (without following symlinks) if nothing but leftovers (see `is_leftover`) is left in it."""
+    if directory.is_symlink() or not directory.is_dir():
+        return
+    with os.scandir(directory) as it:
+        entries = list(it)
+    if not all(is_leftover(entry) for entry in entries):
+        return
+    for entry in entries:
+        if entry.name == "__pycache__":
+            shutil.rmtree(entry.path)  # contains only regular files (see is_leftover)
+        else:
+            Path(entry.path).unlink()
+    directory.rmdir()
+
+
+def remove_emptied_dirs(root: Path, dirs: list[str], deleted: list[str]) -> None:
+    """
+    Remove the example directories that this run emptied.
+
+    These are the directories in (or below) the listed example `dirs` that held a deleted file. They are removed
+    bottom-up, up to the listed directory, if nothing but leftovers is left in them. Other directories stay,
+    even if they are empty (e.g., prepared by the user).
+    """
+    candidates = set()
     for rel_dir in dirs:
-        directory = root / rel_dir
-        if not directory.is_dir():
+        if not is_safe_entry(root, rel_dir):
+            print(skip_message(rel_dir))
             continue
-        content = (p for p in directory.rglob("*") if p.is_file())
-        if not any(LEFTOVERS.isdisjoint(p.relative_to(directory).parts) for p in content):
-            shutil.rmtree(directory)
+        top = PurePosixPath(rel_dir)
+        for file in deleted:
+            directory = PurePosixPath(file).parent
+            if not directory.is_relative_to(top):
+                continue
+            candidates.add(directory)
+            while directory != top:
+                directory = directory.parent
+                candidates.add(directory)
+    for directory in sorted(candidates, key=lambda d: len(d.parts), reverse=True):
+        remove_if_emptied(root / directory)
 
 
 def confirm(question: str) -> bool:
@@ -178,9 +244,11 @@ def clean_stage(root: Path, stage: dict, reasons: dict[str, list[str]], yes: boo
     Files with reasons (e.g., modified) are asked for one by one; if kept, they count as the user's own files
     (no longer tagged). With `yes`, they are kept but stay tagged.
     """
+    deleted = []
     untouched = [file for file, why in reasons.items() if not why]
     if untouched and (yes or confirm(f"  Delete the {len(untouched)} untouched file(s) of this stage?")):
         delete(root, untouched)
+        deleted.extend(untouched)
     for file, why in reasons.items():
         if not why:
             continue
@@ -188,17 +256,27 @@ def clean_stage(root: Path, stage: dict, reasons: dict[str, list[str]], yes: boo
             print(f"{YELLOW}  Kept {file} ({', '.join(why)}){RESET}")
         elif confirm(f"  Delete '{file}' ({', '.join(why)})?"):
             delete(root, [file])
+            deleted.append(file)
         else:
             del stage["files"][file]
             print(f"  Kept '{file}' as your own file (no longer tagged as example).")
-    remove_empty_dirs(root, stage.get("dirs", []))
+    if deleted:
+        remove_emptied_dirs(root, stage.get("dirs", []), deleted)
 
 
 def update_manifest(root: Path, manifest: dict) -> None:
-    """Remove entries of example files that do not exist anymore (and empty stages), then save the manifest."""
+    """
+    Remove entries of example files that do not exist anymore (and empty stages), then save the manifest.
+
+    Unsafe entries (see `is_safe_entry`) are kept unchanged.
+    """
     stages = []
     for stage in manifest.get("examples", []):
-        stage["files"] = {file: sha for file, sha in stage.get("files", {}).items() if (root / file).is_file()}
+        stage["files"] = {
+            file: sha
+            for file, sha in stage.get("files", {}).items()
+            if not is_safe_entry(root, file) or (root / file).is_file()
+        }
         if stage["files"]:
             stages.append(stage)
     manifest.pop("examples", None)
@@ -223,7 +301,10 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
 
     manifest = load_manifest(root)
     all_examples = {file for stage in manifest.get("examples", []) for file in stage.get("files", {})}
-    existing = sorted(file for file in all_examples if (root / file).is_file())
+    unsafe = sorted(file for file in all_examples if not is_safe_entry(root, file))
+    for file in unsafe:
+        print(skip_message(file))
+    existing = sorted(file for file in all_examples if file not in unsafe and (root / file).is_file())
     stages = [s for s in manifest.get("examples", []) if any(f in existing for f in s.get("files", {}))]
     if not stages:
         print(f"{GREEN}No example files left in '{root.name}'.{RESET}")

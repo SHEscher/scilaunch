@@ -51,6 +51,33 @@ def answers(monkeypatch, *replies):
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(replies))
 
 
+def symlink(link, target, target_is_directory=False):
+    """Create a symlink, or skip the test where symlinks cannot be created (e.g., on Windows without privileges)."""
+    try:
+        link.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as e:
+        pytest.skip(f"cannot create symlinks: {e}")
+
+
+def link_to_outside_examples(project, outside, linked):
+    """Replace a folder of the project by a symlink to an outside folder with files named like the example data."""
+    for file in DATA_FILES:
+        path = outside / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"content of {file}")  # same content: would count as untouched examples
+    shutil.rmtree(project / linked)
+    symlink(project / linked, outside / linked, target_is_directory=True)
+    return outside
+
+
+def assert_outside_examples_untouched(project, outside, linked, out):
+    """Assert that the outside files and the symlink are untouched, and that the skipped entry is reported."""
+    assert all((outside / file).read_text() == f"content of {file}" for file in DATA_FILES)
+    assert (project / linked).is_symlink()
+    assert f"Skipped '{DATA_FILES[0]}': it goes through a symlink or leaves the project" in out
+    assert DATA_FILES[0] in clean.load_manifest(project)["examples"][0]["files"]  # left in the manifest
+
+
 # %% Test Functions o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 
@@ -175,6 +202,93 @@ def test_main_help_lists_clean(capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "scilaunch clean [-h] [-l] [-y] [PROJECT_DIR]" in out
     assert "commands:\n  clean" in out
+
+
+def test_clean_keeps_user_dirs(project):
+    """Test that an empty folder the user created inside an example dir survives, and so does that dir."""
+    (project / "data/sub-01/func").mkdir()
+    assert clean.clean(project, yes=True) == 0
+    assert not (project / DATA_FILES[0]).exists()
+    assert not (project / "data/sub-01/anat").exists()  # emptied by this run: removed
+    assert (project / "data/sub-01/func").is_dir()
+    assert (project / "data/sub-01").is_dir()
+
+
+def test_clean_keeps_symlinks_in_example_dirs(project, tmp_path_factory):
+    """Test that a symlink to a directory and a broken symlink inside an example dir survive, and so does that dir."""
+    derivatives = tmp_path_factory.mktemp("derivatives")
+    (derivatives / "result.tsv").write_text("my results")
+    symlink(project / "data/sub-01/derivatives", derivatives, target_is_directory=True)
+    symlink(project / "data/sub-01/anat/broken", project / "does-not-exist")
+    assert clean.clean(project, yes=True) == 0
+    assert not (project / DATA_FILES[0]).exists()
+    assert (project / "data/sub-01/derivatives").is_symlink()
+    assert (project / "data/sub-01/anat/broken").is_symlink()
+    assert (derivatives / "result.tsv").read_text() == "my results"
+
+
+def test_clean_removes_emptied_dirs_with_leftovers(project):
+    """Test that dirs emptied by this run are removed with leftovers, up to the listed dir, and nothing outside."""
+    (project / "data/sub-01/anat/.DS_Store").write_text("")
+    (project / "data/sub-01/__pycache__").mkdir()
+    (project / "data/sub-01/__pycache__/mod.cpython-312.pyc").write_text("")
+    (project / "data/empty").mkdir()  # not a listed example dir
+    assert clean.clean(project, yes=True) == 0
+    assert not (project / "data/sub-01").exists()
+    assert (project / "data").is_dir()  # parent of the listed dir: kept
+    assert (project / "data/empty").is_dir()
+    assert (project / "data/README.md").exists()
+
+
+def test_clean_no_removes_no_dirs(project, monkeypatch):
+    """Test that answering 'no' everywhere removes no directory, not even an empty listed example dir."""
+    manifest = clean.load_manifest(project)
+    manifest["examples"][0]["dirs"].append("data/derivatives")
+    clean.save_manifest(project, manifest)
+    (project / "data/derivatives").mkdir()
+    (project / "data/sub-01/func").mkdir()
+    answers(monkeypatch, "n", "n")
+    assert clean.clean(project) == 0
+    assert (project / "data/derivatives").is_dir()
+    assert (project / "data/sub-01/func").is_dir()
+    assert all((project / file).exists() for file in [*DATA_FILES, *CODE_FILES])
+
+
+@pytest.mark.parametrize("linked", ["data", "data/sub-01"])
+def test_clean_yes_skips_examples_behind_symlinks(project, tmp_path_factory, capsys, linked):
+    """Test that --yes never deletes example files reached through a symlinked folder (e.g., a real dataset)."""
+    outside = link_to_outside_examples(project, tmp_path_factory.mktemp("dataset"), linked)
+    assert clean.clean(project, yes=True) == 0
+    assert_outside_examples_untouched(project, outside, linked, capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("linked", ["data", "data/sub-01"])
+def test_clean_interactive_skips_examples_behind_symlinks(project, tmp_path_factory, monkeypatch, capsys, linked):
+    """Test that answering 'yes' never deletes example files reached through a symlinked folder."""
+    outside = link_to_outside_examples(project, tmp_path_factory.mktemp("dataset"), linked)
+    answers(monkeypatch, *["y"] * 10)
+    assert clean.clean(project) == 0
+    assert_outside_examples_untouched(project, outside, linked, capsys.readouterr().out)
+
+
+def test_clean_skips_paths_outside_project(project, tmp_path_factory, capsys):
+    """Test that manifest entries with '..' or an absolute path are skipped, and the outside files stay."""
+    absolute = tmp_path_factory.mktemp("outside") / "outside.txt"
+    relative = project.parent / f"{project.name}-outside.txt"
+    for path in (absolute, relative):
+        path.write_text("not an example")
+    entries = [str(absolute), f"../{relative.name}"]
+    manifest = clean.load_manifest(project)
+    sha = hashlib.sha256(b"not an example").hexdigest()
+    manifest["examples"][0]["files"].update(dict.fromkeys(entries, sha))
+    clean.save_manifest(project, manifest)
+
+    assert clean.clean(project, yes=True) == 0
+    assert absolute.exists()
+    assert relative.exists()
+    out = capsys.readouterr().out
+    assert all(f"Skipped '{entry}'" in out for entry in entries)
+    assert all(entry in clean.load_manifest(project)["examples"][0]["files"] for entry in entries)
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

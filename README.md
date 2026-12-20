@@ -5,8 +5,8 @@ A tiny program for you that lays the foundation for great discoveries.
 ![scilaunch](https://github.com/SHEscher/scilaunch/raw/main/scilaunch_logo.png)
 
 ![Environment](https://github.com/SHEscher/scilaunch/actions/workflows/tests.yaml/badge.svg)
-![Python](https://img.shields.io/badge/python->=3.9-blue.svg)
-[![license: BSD](https://img.shields.io/badge/license-BSD-purple.svg)](https://github.com/shescher/scilaunch/blob/master/LICENSE)
+![Python](https://img.shields.io/badge/python->=3.11-blue.svg)
+[![license: BSD](https://img.shields.io/badge/license-BSD-purple.svg)](https://github.com/shescher/scilaunch/blob/main/LICENSE)
 [![documentation](https://img.shields.io/badge/docs-scilaunch-yellow.svg?style=flat)](https://shescher.github.io/scilaunch)
 [![GitHub package version](https://img.shields.io/github/v/tag/shescher/scilaunch)](https://github.com/shescher/scilaunch/tags)
 ![Last update](https://img.shields.io/badge/last_update-Dec_20,_2025-green)
@@ -23,7 +23,7 @@ A tiny program for you that lays the foundation for great discoveries.
     │   ├── 📁 Rscripts
     │   ├── 📁 configs
     │   ├── 📂 notebooks
-    │   │   └── 🐍 yourgreatstudy.ipynb
+    │   │   └── 🐍 explore_yourgreatstudy.py
     │   ├── 📁 tests
     │   └── 📂 yourgreatstudy
     │       ├── 🐍 __init__.py
@@ -36,18 +36,17 @@ A tiny program for you that lays the foundation for great discoveries.
     ├── 📂 literature
     │   ├── 📁 pdfs
     │   └── 📙 yourgreatstudy.bib
-    ├── 📂 organisation
+    ├── 📂 organization
     │   ├── 📁 ethics
     │   ├── 📁 participation_forms
-    │   ├── 📁 preregistration
+    │   └── 📁 preregistration
     ├── 📂 publications
     │   ├── 📁 articles
     │   ├── 📁 poster
     │   └── 📁 presentations
     ├── 📄 pyproject.toml
-    ├── 📂 results
-    │   └── 📁 datavisualization
-    └── 🐍 setup.py
+    └── 📂 results
+        └── 📁 datavisualization
     ```
 2. `scilaunch` prepares your research code as `Python` package ready for `import`
 
@@ -65,16 +64,23 @@ Check out the `scilaunch` [documentation](https://shescher.github.io/scilaunch) 
 
 ### Install `scilaunch`
 
-Ideally install `scilaunch` into your global/base `Python` environment, which should be `python>=3.8`.
+`scilaunch` needs Python 3.11 or newer.
+We recommend installing it as a command line tool with [`uv`](https://docs.astral.sh/uv/),
+which keeps it in its own environment (and fetches a suitable Python if needed):
 
-Install from PyPI:
+```shell
+uv tool install scilaunch
+uv tool upgrade scilaunch  # later, to update
+```
+
+Alternatively, install it with `pip`:
 ```shell
 pip install -U scilaunch
 ```
 
-Alternatively, install from the GitHub repo:
+To install the latest version from the GitHub repo:
 ```shell
-pip install -U git+https://github.com/SHEscher/scilaunch.git
+uv tool install git+https://github.com/SHEscher/scilaunch.git
 ```
 
 It is also recommended to have a package manager installed, e.g., [`pixi`](https://pixi.sh) (default; recommended for multi-language projects) or [`uv`](https://docs.astral.sh/uv/) (Python-only projects).
@@ -91,7 +97,7 @@ scilaunch
 or provide the parent directory of your project by running:
 
 ```shell
-scilaunch  PATH/TO/PARENT/DIR
+scilaunch PATH/TO/PARENT/DIR  # or: scilaunch -o PATH/TO/PARENT/DIR
 ```
 
 Then, you will be asked to provide some information relevant to your project.
@@ -100,6 +106,16 @@ Then, you will be asked to provide some information relevant to your project.
 When running `scilaunch` the first time, you will set some default values, which will ease your life for upcoming launches of research projects.
 
 You can still change these default values in `~/.cookiecutterrc` at a later stage.
+
+If you have a local clone of the template in `~/.cookiecutters/research-project`,
+`scilaunch` first checks whether it is up to date and offers to update it.
+To skip this check (e.g., when you are offline), run:
+
+```shell
+scilaunch --no-template-check
+```
+
+Run `scilaunch --help` for all options.
 
 ### 🧹 Remove example files
 

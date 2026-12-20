@@ -3,7 +3,9 @@
 ## 0.4.0
 
 * make it possible to continue when no template fetch is possible
-* add the option to skip check of the local template
+* add the option `--no-template-check` to skip the update check of the local template clone
+* rename the option `--out_dir` to `--out-dir` (the old spelling still works)
+* stop with an error on unknown options instead of ignoring them
 * let users choose the package manager for the project environment (`pixi`, `uv`, `conda`, `pip`, or `none`);
   `package_manager` replaces `create_conda_env` in `~/.cookiecutterrc` (migrated automatically:
   `true` becomes `conda`, `false` becomes `none`)
@@ -17,6 +19,8 @@
 * end with the next steps (`cd` into the new project folder first; printed by the template)
 * drop the dependencies `GitPython` and `python-box`; the template update check works without git, compares with
   the clone's upstream branch, and only fast-forwards a clone without local commits or changes
+* require Python 3.11 or newer; drop the dependency `tomli`
+* move the development and docs tools to dependency groups (`uv sync`); remove the `requirements*.txt` files
 * minor clean-ups
 
 ## 0.3.1

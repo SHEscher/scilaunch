@@ -37,10 +37,10 @@ A more comprehensive contribution guide will be added in the future, in case the
   - [ ] create tutorial videos
 - [x] let user choose the package manager (order of recommendation for comprehensive template (multiple languages pixi > conda; python-only: uv > pip)
 - [ ] allow passing other `cookiecutter` templates
-- [ ] optional: implement `scilaunch example --remove` or so to remove example files
+- [x] optional: implement `scilaunch example --remove` or so to remove example files (`scilaunch clean`)
 - [ ] add files in `/.github/ISSUE_TEMPLATE/`
 - [ ] *midterm ideas*: `scilaunch` methods after a project is initialized, e.g.:
-  - [ ]  project specific `.scilaunch` file to save project settings
+  - [ ]  project specific `.scilaunch` file to save project settings (started: it tags the example files)
   - [ ] `scilaunch add` e.g. LICENSE (runs only LICENSE template)
   - [ ] `scilaunch docs` create docs website
   - [ ] ...

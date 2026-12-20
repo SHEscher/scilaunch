@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cookiecutter.exceptions import CookiecutterException, FailedHookException
 
+from scilaunch.clean import clean_main, is_valid_clean_invocation
 from scilaunch.project import create
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -29,7 +30,16 @@ def main():
 
     If no target/output directory is set,
     the current working directory is used as the parent directory for the initialized research project.
+
+    To review and delete the example files of a project in stages, run (see `scilaunch clean --help`):
+
+        scilaunch clean [PROJECT_DIR]
     """
+    # Subcommand: scilaunch clean (a parent directory named 'clean' can be given as './clean' or via -o,
+    # or any args not recognized by `clean` fall through to normal project creation with 'clean' as PARENT_DIR)
+    if sys.argv[1:2] == ["clean"] and is_valid_clean_invocation(sys.argv[2:]):
+        return clean_main(sys.argv[2:])
+
     # Parse arguments
     parser = argparse.ArgumentParser(description="Create a research project structure.")
     parser.add_argument("out", type=str, nargs="?", help="Target parent / output directory", default=Path.cwd())

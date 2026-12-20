@@ -101,6 +101,20 @@ When running `scilaunch` the first time, you will set some default values, which
 
 You can still change these default values in `~/.cookiecutterrc` at a later stage.
 
+### 🧹 Remove example files
+
+The research project template comes with example data, literature, and code to show how to use the structure.
+They are tagged in the project file `.scilaunch` and are not part of the first `git` commit.
+Once you do not need them anymore, review and delete them step by step (from within your project):
+
+```shell
+scilaunch clean         # asks per stage: example data, literature, code
+scilaunch clean --list  # only list the remaining example files
+```
+
+Example files that you have modified, use in your own code (e.g., import), or track with `git`
+are never deleted without asking.
+
 ---
 
 ## Cookiecutter templates

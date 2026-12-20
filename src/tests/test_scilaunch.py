@@ -5,10 +5,10 @@ Run with:
 
     pytest --cov --cov-report=html
 
+The autouse fixture in `conftest.py` redirects `~/.cookiecutterrc` and the cookiecutter config to temporary folders.
 """
 
 # %% Import
-import shutil
 import sys
 from pathlib import Path
 
@@ -17,39 +17,38 @@ import toml
 import yaml
 from cookiecutter.exceptions import FailedHookException
 from scilaunch import clean, configs, main, project
+from scilaunch.errors import ScilaunchError
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
+TEMPLATE = {
+    "package_manager": ["pixi", "uv", "conda", "pip", "none"],
+    "notebook": ["marimo", "jupyter"],
+    "init_git": True,
+}
+
+
+def write_rc(content: str) -> bytes:
+    """Write the (temporary) `.cookiecutterrc` file as UTF-8 and return its bytes."""
+    project.COOKIECUTTERRC.write_bytes(content.encode("utf-8"))
+    return project.COOKIECUTTERRC.read_bytes()
+
+
+def backup_path() -> Path:
+    """Return the path of the backup of the (temporary) `.cookiecutterrc` file."""
+    return project.COOKIECUTTERRC.with_name(project.COOKIECUTTERRC.name + project.BACKUP_SUFFIX)
+
 
 @pytest.fixture
-def temp_scilaunch_cache():
-    """Create temp cache dir."""
-    scilaunch_cache = Path.home() / ".cache/scilaunch"
-    test_project_name = "testproject"
-
-    yield scilaunch_cache, test_project_name
-
-    # Tear down
-    # Remove the test project
-    if (scilaunch_cache / test_project_name).exists():
-        shutil.rmtree(scilaunch_cache / test_project_name)
-
-    # Check if the cache dir is empty, if so, remove it
-    if not list(scilaunch_cache.iterdir()):
-        scilaunch_cache.rmdir()
+def temp_project_dir(tmp_path):
+    """Return a temporary parent folder for a test project, and the project name."""
+    return tmp_path, "testproject"
 
 
 @pytest.fixture
 def temp_cookiecutterrc():
-    """Create temporary ~/.cookiecutterrc file."""
-    if project.COOKIECUTTERRC.exists():
-        # Make backup
-        project.COOKIECUTTERRC.rename(project.COOKIECUTTERRC.with_suffix(".bak"))
-
-    # Create dir
-    project.COOKIECUTTERRC.parent.mkdir(parents=True, exist_ok=True)
-
-    # Create a temporary cookiecutterrc file (use different 'boolean' styles)
+    """Create a temporary `.cookiecutterrc` file (in the temporary home folder of the autouse fixture)."""
+    # Use different 'boolean' styles
     cookiecutterrc = {
         "default_context": {
             "full_name": "Test Author",
@@ -63,22 +62,8 @@ def temp_cookiecutterrc():
             "rp": "https://github.com/SHEscher/research-project.git",
         },
     }
-    # Write a temporary file
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-
-    # Read the updated file
-    with project.COOKIECUTTERRC.open() as f:
-        cookiecutterrc = yaml.safe_load(f)
-
-    yield cookiecutterrc
-
-    # Tear down
-    if project.COOKIECUTTERRC.exists():
-        project.COOKIECUTTERRC.unlink()
-    if project.COOKIECUTTERRC.with_suffix(".bak").exists():
-        # Restore backup
-        project.COOKIECUTTERRC.with_suffix(".bak").rename(project.COOKIECUTTERRC)
+    write_rc(yaml.dump(cookiecutterrc))
+    return cookiecutterrc
 
 
 # %% Test Functions o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -91,6 +76,11 @@ def test_configs():
 
 
 # scilaunch.project
+def test_tests_use_temporary_home():
+    """Test that the autouse fixture keeps the tests away from the real home folder."""
+    assert Path.home() / ".cookiecutterrc" != project.COOKIECUTTERRC
+
+
 def test__check_str_to_bool():
     """Test _check_str_to_bool()."""
     for val in ["n", "No", "False", "f", "0", "off"]:
@@ -113,120 +103,210 @@ def test__check_int_to_bool():
         assert project._check_int_to_bool(val) is None
 
 
-def test_check_booleans_in_cookiecutterrc(capsys, temp_cookiecutterrc):
+def test_check_booleans_in_cookiecutterrc():
     """Test check_booleans_in_cookiecutterrc()."""
-    # Create a temporary cookiecutterrc file
-    _ = temp_cookiecutterrc
+    default_context = {"init_git": "no"}
+    changes = project.check_booleans_in_cookiecutterrc(default_context, TEMPLATE)
+    assert default_context["init_git"] is False
+    assert changes == ["'init_git: no' -> 'init_git: false'"]
 
-    # Update boolean values
-    project.check_booleans_in_cookiecutterrc()
-    out, _ = capsys.readouterr()  # _ = err
+    # Valid booleans and missing keys are fine
+    assert project.check_booleans_in_cookiecutterrc({"init_git": True}, TEMPLATE) == []
+    assert project.check_booleans_in_cookiecutterrc({}, TEMPLATE) == []
 
-    # Read the updated file
-    with project.COOKIECUTTERRC.open() as f:
-        cookiecutterrc = yaml.safe_load(f)
-
-    # Check if boolean values are updated
-    assert cookiecutterrc["default_context"]["init_git"] is False
-    assert ".cookiecutterrc boolean default values ..." in out
-
-    # Check in valid case
-    cookiecutterrc["default_context"]["init_git"] = "invalid"
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-
-    with pytest.raises(TypeError, match="Invalid type for 'init_git':"):
-        project.check_booleans_in_cookiecutterrc()
+    with pytest.raises(ScilaunchError, match=r"Invalid value for 'init_git' in '.*\.cookiecutterrc': 'invalid'"):
+        project.check_booleans_in_cookiecutterrc({"init_git": "invalid"}, TEMPLATE)
 
 
-def test_check_choices_in_cookiecutterrc(temp_cookiecutterrc):
+def test_check_choices_in_cookiecutterrc():
     """Test check_choices_in_cookiecutterrc()."""
-    cookiecutterrc = temp_cookiecutterrc
+    project.check_choices_in_cookiecutterrc({"package_manager": "uv", "notebook": "jupyter"}, TEMPLATE)
+    project.check_choices_in_cookiecutterrc({}, TEMPLATE)
 
-    # Valid choice
-    cookiecutterrc["default_context"]["package_manager"] = "uv"
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-    project.check_choices_in_cookiecutterrc()
-
-    # Invalid choice
-    cookiecutterrc["default_context"]["package_manager"] = "poetry"
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-    with pytest.raises(ValueError, match="Invalid value for 'package_manager': poetry"):
-        project.check_choices_in_cookiecutterrc()
-
-    # Notebook tool
-    cookiecutterrc["default_context"]["package_manager"] = "pixi"
-    cookiecutterrc["default_context"]["notebook"] = "jupyter"
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-    project.check_choices_in_cookiecutterrc()
-
-    cookiecutterrc["default_context"]["notebook"] = "vscode"
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-    with pytest.raises(ValueError, match="Invalid value for 'notebook': vscode"):
-        project.check_choices_in_cookiecutterrc()
+    with pytest.raises(ScilaunchError, match=r"Invalid value for 'package_manager' in .*: 'poetry'"):
+        project.check_choices_in_cookiecutterrc({"package_manager": "poetry"}, TEMPLATE)
+    with pytest.raises(ScilaunchError, match=r"Invalid value for 'notebook' in .*: 'vscode'"):
+        project.check_choices_in_cookiecutterrc({"notebook": "vscode"}, TEMPLATE)
 
 
-def test_migrate_cookiecutterrc(capsys, temp_cookiecutterrc):
-    """Test migrate_cookiecutterrc()."""
-    _ = temp_cookiecutterrc  # contains the legacy key: create_conda_env: "y"
+@pytest.mark.parametrize(
+    ("legacy", "package_manager"), [("y", "conda"), (True, "conda"), (False, "none"), (0, "none")]
+)
+def test_migrate_cookiecutterrc(legacy, package_manager):
+    """Test migrate_cookiecutterrc(): create_conda_env true -> conda, false -> none (and the legacy key stays)."""
+    default_context = {"create_conda_env": legacy}
+    changes = project.migrate_cookiecutterrc(default_context)
+    assert default_context == {"create_conda_env": legacy, "package_manager": package_manager}
+    assert f"is now 'package_manager: {package_manager}'" in changes[0]
 
-    project.migrate_cookiecutterrc()
+    # The second run changes nothing (package_manager is set now)
+    assert project.migrate_cookiecutterrc(default_context) == []
+    assert default_context == {"create_conda_env": legacy, "package_manager": package_manager}
+
+
+def test_migrate_cookiecutterrc_keeps_package_manager():
+    """Test that migrate_cookiecutterrc() does not overwrite a package manager set by the user."""
+    default_context = {"create_conda_env": True, "package_manager": "uv"}
+    assert project.migrate_cookiecutterrc(default_context) == []
+    assert default_context["package_manager"] == "uv"
+
+
+def test_migrate_cookiecutterrc_invalid():
+    """Test that migrate_cookiecutterrc() stops on values that are no booleans."""
+    with pytest.raises(ScilaunchError, match=r"Invalid value for 'create_conda_env' in .*: 'maybe'"):
+        project.migrate_cookiecutterrc({"create_conda_env": "maybe"})
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",  # empty file
+        "abbreviations:\n    gh: https://github.com/{0}.git\n",  # no default_context
+        "default_context:\n",  # empty default_context
+        "default_context:\n    full_name: Test Author\n    package_manager: uv\n",  # no init_git
+        "# my defaults\ndefault_context:\n    init_git: true  # keep this comment\n",  # valid, with comments
+    ],
+)
+def test_update_cookiecutterrc_accepts_missing_keys(content):
+    """Test that update_cookiecutterrc() accepts files with missing keys and leaves valid files untouched."""
+    original = write_rc(content)
+    mtime = project.COOKIECUTTERRC.stat().st_mtime_ns
+    project.update_cookiecutterrc()
+    assert project.COOKIECUTTERRC.read_bytes() == original
+    assert project.COOKIECUTTERRC.stat().st_mtime_ns == mtime
+    assert not backup_path().exists()
+
+
+@pytest.mark.parametrize(
+    ("content", "match"),
+    [
+        ("default_context:\n    init_git: maybe\n", "Invalid value for 'init_git' in '.*cookiecutterrc': 'maybe'"),
+        ("default_context:\n    init_git:\n", "Invalid value for 'init_git' in .*: None"),
+        ("default_context:\n    package_manager: poetry\n", "Invalid value for 'package_manager' in .*: 'poetry'"),
+        ("default_context:\n    create_conda_env: maybe\n", "Invalid value for 'create_conda_env' in .*: 'maybe'"),
+        ("default_context: [full_name]\n", "'default_context' in '.*cookiecutterrc' must contain keys with values"),
+        ("- just a list\n", "'.*cookiecutterrc' must contain keys with values"),
+        ("default_context:\n  full_name: 'unclosed\n", "'.*cookiecutterrc' is not valid YAML"),
+    ],
+)
+def test_update_cookiecutterrc_invalid(content, match):
+    """Test that update_cookiecutterrc() stops on invalid content (naming the file and key) and changes nothing."""
+    original = write_rc(content)
+    with pytest.raises(ScilaunchError, match=match):
+        project.update_cookiecutterrc()
+    assert project.COOKIECUTTERRC.read_bytes() == original
+    assert not backup_path().exists()
+
+
+def test_update_cookiecutterrc_not_utf8():
+    """Test that update_cookiecutterrc() stops on a file that is no UTF-8 text."""
+    project.COOKIECUTTERRC.write_bytes("default_context:\n    full_name: J\u00fcrgen\n".encode("cp1252"))
+    with pytest.raises(ScilaunchError, match="is not UTF-8 text"):
+        project.update_cookiecutterrc()
+
+
+def test_update_cookiecutterrc_rewrites_once(capsys):
+    """Test that update_cookiecutterrc() migrates, keeps umlauts and the key order, and backs up the original once."""
+    content = (
+        "default_context:\n"
+        "    full_name: J\u00fcrgen M\u00fcller-\u00d6zt\u00fcrk\n"
+        "    create_conda_env: 'y'\n"
+        "    init_git: 'no'\n"
+        "abbreviations:\n"
+        "    gh: https://github.com/{0}.git\n"
+    )
+    original = write_rc(content)
+    project.update_cookiecutterrc()
     out, _ = capsys.readouterr()
-    with project.COOKIECUTTERRC.open() as f:
-        cookiecutterrc = yaml.safe_load(f)
-    assert "create_conda_env" not in cookiecutterrc["default_context"]
-    assert cookiecutterrc["default_context"]["package_manager"] == "conda"
-    assert "'create_conda_env' is replaced by 'package_manager: conda'" in out
 
-    # Nothing left to migrate
-    project.migrate_cookiecutterrc()
-    out, _ = capsys.readouterr()
-    assert not out
+    updated = project.COOKIECUTTERRC.read_bytes()
+    assert "full_name: J\u00fcrgen M\u00fcller-\u00d6zt\u00fcrk\n".encode() in updated
+    config = yaml.safe_load(updated.decode("utf-8"))
+    assert list(config) == ["default_context", "abbreviations"]
+    assert config["default_context"] == {
+        "full_name": "J\u00fcrgen M\u00fcller-\u00d6zt\u00fcrk",
+        "create_conda_env": "y",
+        "init_git": False,
+        "package_manager": "conda",
+    }
+    assert "\n    init_git: false\n" in updated.decode("utf-8")  # same indentation style as before
+    assert backup_path().read_bytes() == original
+    assert f"Updated {project.COOKIECUTTERRC}: " in out
+    assert "'init_git: no' -> 'init_git: false'" in out
+    assert f"Your original file: {backup_path()}" in out
+    assert "\n" not in out.strip().removeprefix("\033[33m\n")  # one line
 
-    # create_conda_env: false -> key removed, the template's default package manager applies
-    del cookiecutterrc["default_context"]["package_manager"]
-    cookiecutterrc["default_context"]["create_conda_env"] = False
-    with project.COOKIECUTTERRC.open("w") as f:
-        yaml.dump(cookiecutterrc, f)
-    project.migrate_cookiecutterrc()
-    out, _ = capsys.readouterr()
-    with project.COOKIECUTTERRC.open() as f:
-        default_context = yaml.safe_load(f)["default_context"]
-    assert "create_conda_env" not in default_context
-    assert "package_manager" not in default_context
-    assert "replaced by the template's default package manager" in out
+    # The second run changes nothing
+    mtime = project.COOKIECUTTERRC.stat().st_mtime_ns
+    project.update_cookiecutterrc()
+    assert project.COOKIECUTTERRC.stat().st_mtime_ns == mtime
+    assert not capsys.readouterr().out
+
+    # A later rewrite keeps the first backup
+    write_rc("default_context:\n    init_git: 'yes'\n")
+    project.update_cookiecutterrc()
+    assert yaml.safe_load(project.COOKIECUTTERRC.read_text(encoding="utf-8"))["default_context"]["init_git"] is True
+    assert backup_path().read_bytes() == original
+
+    # No temporary files are left behind
+    assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
+
+
+def test_update_cookiecutterrc_atomic(monkeypatch):
+    """Test that a failed write leaves the original file intact and no temporary files behind."""
+    original = write_rc("default_context:\n    init_git: 'no'\n")
+
+    def failing_replace(*_args):
+        msg = "disk full"
+        raise OSError(msg)
+
+    monkeypatch.setattr(Path, "replace", failing_replace)
+    with pytest.raises(OSError, match="disk full"):
+        project.update_cookiecutterrc()
+    assert project.COOKIECUTTERRC.read_bytes() == original
+    assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
+
+
+def test_update_cookiecutterrc_keeps_symlink(tmp_path):
+    """Test that a `.cookiecutterrc` symlink (e.g., into a dotfiles repository) stays a link to the updated file."""
+    target = tmp_path / "dotfiles" / ".cookiecutterrc"
+    target.parent.mkdir()
+    target.write_text("default_context:\n    init_git: 'no'\n", encoding="utf-8")
+    project.COOKIECUTTERRC.symlink_to(target)
+
+    project.update_cookiecutterrc()
+    assert project.COOKIECUTTERRC.is_symlink()
+    assert yaml.safe_load(target.read_text(encoding="utf-8"))["default_context"]["init_git"] is False
+    assert not list(target.parent.glob("*.tmp"))
+    assert not backup_path().is_symlink()
 
 
 def test_create_cookiecutterrc(capsys, temp_cookiecutterrc):
     """Test create_cookiecutterrc()."""
-    # Create a temporary cookiecutterrc file
     _ = temp_cookiecutterrc
 
     # Test case when the .cookiecutterrc file is present
     project.create_cookiecutterrc(verbose=True)
     out, _ = capsys.readouterr()  # _ = err
     assert f"Using existing {project.COOKIECUTTERRC} to fill defaults." in out
-    assert f"Updating {project.COOKIECUTTERRC} boolean default values" in out
+    assert f"Updated {project.COOKIECUTTERRC}: " in out
 
     # Test case when no file is present
-    # Remove .cookiecutterrc file temporarily
-    project.COOKIECUTTERRC.unlink()  # if there was a file before, it will be restored in teardown
-
+    project.COOKIECUTTERRC.unlink()
     project.create_cookiecutterrc(no_input=True)
-    assert project.COOKIECUTTERRC.exists()
+    default_context = yaml.safe_load(project.COOKIECUTTERRC.read_text(encoding="utf-8"))["default_context"]
+    assert default_context["package_manager"] == "pixi"
+    assert default_context["init_git"] is True
+    assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
 
 
-def test_create(temp_scilaunch_cache, capfd, monkeypatch):
+def test_create(temp_project_dir, capfd, monkeypatch):
     """Test create()."""
-    scilaunch_cache, test_project_name = temp_scilaunch_cache
-    monkeypatch.setenv("PWD", str(scilaunch_cache))  # the calling shell's working directory (used for the `cd` hint)
+    out_dir, test_project_name = temp_project_dir
+    monkeypatch.setenv("PWD", str(out_dir))  # the calling shell's working directory (used for the `cd` hint)
 
     project.create(
-        out_dir=scilaunch_cache,
+        out_dir=out_dir,
         create_cc_rc=False,
         check_local_template=False,
         no_input=True,
@@ -238,8 +318,8 @@ def test_create(temp_scilaunch_cache, capfd, monkeypatch):
             "init_git": False,
         },
     )
-    assert (scilaunch_cache / test_project_name).exists()
-    assert toml.load(scilaunch_cache / test_project_name / "pyproject.toml")["project"]["name"] == test_project_name
+    assert (out_dir / test_project_name).exists()
+    assert toml.load(out_dir / test_project_name / "pyproject.toml")["project"]["name"] == test_project_name
     # The template hook prints the next steps (output of a subprocess, hence capfd), starting with the `cd` hint
     out, _ = capfd.readouterr()
     cd_hint = f"cd {test_project_name}\033[0m"
@@ -248,7 +328,7 @@ def test_create(temp_scilaunch_cache, capfd, monkeypatch):
 
     # `scilaunch clean` removes the note about the example files from README.md (the template hook and scilaunch
     # hash the note the same way), and the hook removed junk files copied from the template
-    project_dir = scilaunch_cache / test_project_name
+    project_dir = out_dir / test_project_name
     assert "scilaunch clean" in (project_dir / "README.md").read_text()
     assert not list(project_dir.rglob(".DS_Store"))
     assert not list(project_dir.rglob("__pycache__"))

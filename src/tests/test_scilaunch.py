@@ -9,6 +9,8 @@ The autouse fixture in `conftest.py` redirects `~/.cookiecutterrc` and the cooki
 """
 
 # %% Import
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -298,6 +300,201 @@ def test_create_cookiecutterrc(capsys, temp_cookiecutterrc):
     assert default_context["package_manager"] == "pixi"
     assert default_context["init_git"] is True
     assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
+
+
+# scilaunch.project: update of the local template clone
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+
+
+def run_git(repo: Path, *args: str) -> str:
+    """Run a git command in the given repository of a test and return its output."""
+    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True)  # noqa: S603, S607
+    return result.stdout.strip()
+
+
+def commit_file(repo: Path, name: str) -> None:
+    """Add and commit a file to the given repository of a test."""
+    (repo / name).write_text(f"{name}\n", encoding="utf-8")
+    run_git(repo, "add", name)
+    run_git(repo, "commit", "--quiet", "-m", f"add {name}")
+
+
+def head(repo: Path) -> str:
+    """Return the commit of HEAD in the given repository of a test."""
+    return run_git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def template_clone(tmp_path, monkeypatch):
+    """
+    Create a bare 'remote' template repository, a clone of it as local template, and a second clone to push from.
+
+    Global and system git configs (e.g., commit signing) are ignored. `input()` fails unless a test replaces it.
+
+    :return: local template clone, the other clone
+    """
+    global_config = tmp_path / "gitconfig"
+    global_config.touch()
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+    def no_input(prompt):
+        msg = f"unexpected prompt: {prompt}"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr("builtins.input", no_input)
+
+    remote = tmp_path / "remote.git"
+    run_git(tmp_path, "init", "--quiet", "--bare", "--initial-branch=main", str(remote))
+    clones = []
+    for name in ["other", "research-project"]:
+        clone = tmp_path / name
+        run_git(tmp_path, "clone", "--quiet", str(remote), str(clone))
+        run_git(clone, "config", "user.name", "Test Author")
+        run_git(clone, "config", "user.email", "pytest@author.me")
+        if not clones:  # the first clone fills the empty remote
+            commit_file(clone, "README.md")
+            run_git(clone, "push", "--quiet", "-u", "origin", "HEAD:main")
+        clones.append(clone)
+    other, template = clones
+    return template, other
+
+
+@needs_git
+def test_update_local_template_up_to_date(template_clone, capsys):
+    """Test that an up-to-date clone is left as it is without a prompt."""
+    template, _ = template_clone
+    before = head(template)
+    project.update_local_template(template, verbose=True)
+    assert "template is up-to-date." in capsys.readouterr().out
+    assert head(template) == before
+
+
+@needs_git
+@pytest.mark.parametrize("answer", ["y", "n"])
+def test_update_local_template_behind(template_clone, capsys, monkeypatch, answer):
+    """Test that the update is offered for a clone that is behind, and fast-forwards it if accepted."""
+    template, other = template_clone
+    before = head(template)
+    commit_file(other, "new.md")
+    run_git(other, "push", "--quiet")
+    prompts = []
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or answer)
+
+    project.update_local_template(template)
+    out = capsys.readouterr().out
+    assert len(prompts) == 1
+    assert "(1 new commit(s) on origin/main)" in prompts[0]
+    if answer == "y":
+        assert head(template) == head(other)
+        assert "Updated local version" in out
+    else:
+        assert head(template) == before
+        assert "Using local version" in out
+
+
+@needs_git
+def test_update_local_template_ahead(template_clone, capsys):
+    """Test that a clone with local commits only (e.g., the developer's clone) counts as up to date."""
+    template, _ = template_clone
+    commit_file(template, "local.md")
+    before = head(template)
+    project.update_local_template(template)
+    assert not capsys.readouterr().out
+    project.update_local_template(template, verbose=True)
+    assert "up-to-date (with 1 local commit(s) that are not on origin/main)" in capsys.readouterr().out
+    assert head(template) == before
+
+
+@needs_git
+def test_update_local_template_diverged(template_clone, capsys):
+    """Test that a diverged clone is not updated, and the local version is used."""
+    template, other = template_clone
+    commit_file(template, "local.md")
+    commit_file(other, "new.md")
+    run_git(other, "push", "--quiet")
+    before = head(template)
+    project.update_local_template(template)
+    out = capsys.readouterr().out
+    assert "has 1 local commit(s) and lacks 1 commit(s) of origin/main" in out
+    assert "Using local version" in out
+    assert head(template) == before
+
+
+@needs_git
+def test_update_local_template_dirty(template_clone, capsys):
+    """Test that a clone with uncommitted changes is not updated, and the local version is used."""
+    template, other = template_clone
+    commit_file(other, "new.md")
+    run_git(other, "push", "--quiet")
+    (template / "README.md").write_text("changed\n", encoding="utf-8")
+    before = head(template)
+    project.update_local_template(template)
+    out = capsys.readouterr().out
+    assert "has uncommitted changes" in out
+    assert "Using local version" in out
+    assert head(template) == before
+    assert (template / "README.md").read_text(encoding="utf-8") == "changed\n"
+
+
+@needs_git
+def test_update_local_template_fails(template_clone, capsys, monkeypatch):
+    """Test that a failed update reports git's message, and the local version is used."""
+    template, other = template_clone
+    commit_file(other, "new.md")
+    run_git(other, "push", "--quiet")
+    (template / "new.md").write_text("untracked\n", encoding="utf-8")  # would be overwritten by the update
+    before = head(template)
+    monkeypatch.setattr("builtins.input", lambda _prompt: "y")
+    project.update_local_template(template)
+    out = capsys.readouterr().out
+    assert "Updating the 'research-project' template failed" in out
+    assert "new.md" in out
+    assert "Using local version" in out
+    assert head(template) == before
+
+
+@needs_git
+def test_update_local_template_no_upstream(template_clone, capsys):
+    """Test that a clone without upstream branch is used as it is."""
+    template, _ = template_clone
+    run_git(template, "branch", "--unset-upstream")
+    project.update_local_template(template)
+    out = capsys.readouterr().out
+    assert "without an upstream branch" in out
+    assert "Using local version" in out
+
+
+@needs_git
+@pytest.mark.parametrize("answer", ["y", "n"])
+def test_update_local_template_fetch_fails(template_clone, tmp_path, capsys, monkeypatch, answer):
+    """Test that a failed fetch asks whether to continue with the local version, and stops otherwise."""
+    template, _ = template_clone
+    run_git(template, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+    monkeypatch.setattr("builtins.input", lambda _prompt: answer)
+    if answer == "y":
+        project.update_local_template(template)
+    else:
+        with pytest.raises(ScilaunchError, match="Unable to fetch data from the remote repository"):
+            project.update_local_template(template)
+    out = capsys.readouterr().out
+    assert "missing.git" in out  # git's message
+    assert ("Using local version" in out) == (answer == "y")
+
+
+def test_update_local_template_without_git(tmp_path, capsys, monkeypatch):
+    """Test that the update check is skipped without git, and no git command is started."""
+
+    def no_subprocess(*_args, **_kwargs):
+        msg = "no git command must be started"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(project.shutil, "which", lambda _cmd: None)
+    monkeypatch.setattr(project.subprocess, "run", no_subprocess)
+    project.update_local_template(tmp_path / "research-project", verbose=True)
+    out = capsys.readouterr().out
+    assert "git is not installed" in out
+    assert "Using local version" in out
 
 
 def test_create(temp_project_dir, capfd, monkeypatch):

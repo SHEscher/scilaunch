@@ -7,13 +7,12 @@ import contextlib
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
 import yaml
 from cookiecutter.main import cookiecutter
-from git import Repo
-from git.exc import GitCommandError
 
 from scilaunch.configs import path_to
 from scilaunch.errors import ScilaunchError
@@ -22,6 +21,7 @@ from scilaunch.errors import ScilaunchError
 
 COOKIECUTTERRC = Path.home() / ".cookiecutterrc"  # destination for the cookiecutterrc file
 BACKUP_SUFFIX = ".scilaunch-backup"  # backup of the cookiecutterrc file before scilaunch rewrites it the first time
+FETCH_TIMEOUT = 10  # seconds to wait for the remote of the local template
 
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -287,29 +287,129 @@ def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
             print(f"\nUsing existing {COOKIECUTTERRC} to fill defaults.\n")
 
 
-def is_git_repo_up_to_date(path) -> bool | None:
-    """
-    Check whether the local git repository at the given path is up to date.
+def _git(repo: Path, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess:
+    """Run a git command in the given repository and capture its output (git must be installed)."""
+    return subprocess.run(  # noqa: S603
+        ["git", "-C", str(repo), *args],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=timeout,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},  # fail instead of waiting for credentials
+    )
 
-    :param path: Path to the local git repository.
-    :type path: str or pathlib.Path
-    :return: True if the local git repository is up to date, False otherwise.
-    :rtype: bool
+
+def _git_message(result: subprocess.CompletedProcess) -> str:
+    """Return the message of a failed git command."""
+    return (result.stderr or result.stdout).strip() or f"git exited with code {result.returncode}"
+
+
+def _fetch_template(template: Path) -> None:
     """
-    repo = Repo(path)
-    upstream = repo.remotes.origin
+    Fetch the remote of the local template quietly; if that fails, ask whether to continue with the local version.
+
+    :raises ScilaunchError: If the fetch fails and the user does not want to continue.
+    """
     try:
-        upstream.fetch(kill_after_timeout=10)  # run git fetch to update the remote-tracking branches
-    except GitCommandError as e:
-        additional_err_msg = (
-            "\033[31mUnable to fetch data from remote repository! Check your internet connection!\033[0m"
+        result = _git(template, "fetch", "--quiet", timeout=FETCH_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        reason = f"no answer within {FETCH_TIMEOUT} seconds"
+    else:
+        if result.returncode == 0:
+            return
+        reason = _git_message(result)
+    msg = f"Unable to fetch data from the remote repository of the '{template.name}' template ({reason})."
+    print(f"\033[31m\n{msg}\nCheck your internet connection!\033[0m")
+    if _check_str_to_bool(input("\033[33mDo you want to continue nonetheless [y/n]? \033[0m")):
+        print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
+        return
+    raise ScilaunchError(msg)
+
+
+def _offer_update(template: Path, upstream: str, ahead: int, behind: int) -> None:
+    """
+    Offer to fast-forward the local template clone, which is behind its upstream branch.
+
+    No update is offered if the clone has local commits or uncommitted changes. If the update fails, git's message is
+    shown. In these cases, the local version is used as it is.
+    """
+    use_local = f"Using local version of the '{template.name}' template.\n\033[0m"
+    if ahead:
+        print(
+            f"\033[33m\nYour local version of the '{template.name}' template has {ahead} local commit(s) and lacks "
+            f"{behind} commit(s) of {upstream}, so scilaunch does not update it. Merge or rebase it yourself in "
+            f"{template}.\n{use_local}"
         )
-        if _check_str_to_bool(
-            input(additional_err_msg + "\033[33m\nDo you want to continue nonetheless [y/n]? \033[0m")
-        ):
-            return None
-        raise GitCommandError(str(e) + additional_err_msg) from e
-    return repo.head.commit == upstream.refs.main.commit
+        return
+    # Untracked files do not block the update: git refuses to fast-forward if it would overwrite them
+    if _git(template, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        print(
+            f"\033[33m\nYour local version of the '{template.name}' template lacks {behind} commit(s) of {upstream}, "
+            f"but has uncommitted changes, so scilaunch does not update it. Commit or stash them in {template}, "
+            f"and update it with 'git pull --ff-only'.\n{use_local}"
+        )
+        return
+
+    if not _check_str_to_bool(
+        input(
+            f"\033[33m\nYour local version of the '{template.name}' template is not up-to-date "
+            f"({behind} new commit(s) on {upstream}).\nDo you want to update it now [y/n]: \033[0m"
+        )
+    ):
+        print(f"\033[33m\n{use_local}")
+        return
+    result = _git(template, "merge", "--ff-only", "--quiet", "@{u}")
+    if result.returncode != 0:
+        print(f"\033[33m\nUpdating the '{template.name}' template failed:\n{_git_message(result)}\n{use_local}")
+        return
+    print(f"\033[32m\nUpdated local version of the '{template.name}' template.\n\033[0m")
+
+
+def update_local_template(template: Path, verbose: bool = False) -> None:
+    """
+    Check whether the local git clone of the template is behind its upstream branch, and offer to update it.
+
+    The update is a fast-forward only, offered if the clone has neither local commits nor uncommitted changes.
+    A clone with local commits that is not behind counts as up to date. In all other cases (e.g., without git,
+    without upstream branch, or if the update fails), the local version is used as it is.
+
+    :param template: Path to the local git clone of the template.
+    :param bool verbose: Whether to print verbose output.
+    :raises ScilaunchError: If the fetch fails and the user does not want to continue with the local version.
+    """
+    use_local = f"Using local version of the '{template.name}' template.\n\033[0m"
+    if shutil.which("git") is None:
+        print(f"\033[33m\ngit is not installed, so scilaunch cannot check for updates of the template. {use_local}")
+        return
+    if verbose:
+        print(f"Checking whether '{template.name}' template is up-to-date ...")
+
+    result = _git(template, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    if result.returncode != 0:
+        print(
+            f"\033[33m\nCannot check for updates of the '{template.name}' template without an upstream branch "
+            f"(git: {_git_message(result)}).\n{use_local}"
+        )
+        return
+    upstream = result.stdout.strip()
+
+    _fetch_template(template)  # asks whether to continue if the fetch fails
+
+    result = _git(template, "rev-list", "--left-right", "--count", "HEAD...@{u}")
+    try:
+        ahead, behind = (int(n) for n in result.stdout.split())
+    except ValueError:
+        print(
+            f"\033[33m\nCannot compare the '{template.name}' template with {upstream} "
+            f"(git: {_git_message(result)}).\n{use_local}"
+        )
+        return
+
+    if behind:
+        _offer_update(template, upstream, ahead, behind)
+    elif verbose:
+        local_commits = f" (with {ahead} local commit(s) that are not on {upstream})" if ahead else ""
+        print(f"Your local version of the '{template.name}' template is up-to-date{local_commits}.\n")
 
 
 def create(
@@ -339,26 +439,7 @@ def create(
     if not template.exists():
         template = path_to.templates.remote.research_project
     elif check_local_template:
-        # Check whether the template is up to date
-        if verbose:
-            print(f"Checking whether '{template.name}' template is up-to-date ...")
-        utd = is_git_repo_up_to_date(path=template)  # run git fetch
-        if utd is None:
-            print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
-        elif not utd:
-            if _check_str_to_bool(
-                input(
-                    f"\033[33m\nYour local version of the '{template.name}' template is not up-to-date.\n"
-                    f"Do you want to update it now [y/n]: \033[0m"
-                )
-            ):
-                # Run git pull
-                _ = Repo(template).remotes.origin.pull()
-                print(f"\033[32m\nUpdated local version of the '{template.name}' template.\n\033[0m")
-            else:
-                print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
-        elif verbose:
-            print(f"Your local version of the '{template.name}' template seems to be up-to-date.\n")
+        update_local_template(template, verbose=verbose)
     else:
         print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
 

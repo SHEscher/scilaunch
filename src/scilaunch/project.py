@@ -172,7 +172,13 @@ def is_git_repo_up_to_date(path) -> bool | None:
     return repo.head.commit == upstream.refs.main.commit
 
 
-def create(out_dir: str | Path, create_cc_rc: bool = True, check_local_template: bool = True, verbose: bool = False, **kwargs):
+def create(
+    out_dir: str | Path,
+    create_cc_rc: bool = True,
+    check_local_template: bool = True,
+    verbose: bool = False,
+    **kwargs,
+) -> None:
     """
     Create the research project structure based on the `research-project` template.
 

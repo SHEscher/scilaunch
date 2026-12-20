@@ -4,7 +4,8 @@ version = "0.3.1"
 description = "A tiny program for you, setting up the ground for grand discoveries. (2023)"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { file = "LICENSE" }
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 authors = [{ name = "Simon M. Hofmann", email = "simon.hofmann@pm.me" }]
 maintainers = [{ name = "Simon M. Hofmann", email = "simon.hofmann@pm.me" }]
 keywords = ["template", "BIDS", "reproducibilty", "standardization"]
@@ -76,7 +77,7 @@ zip-safe = false
 # To automatically find the package(s) (Beta feature (Oct, 2022)):
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["scilaunch"]
+include = ["scilaunch", "scilaunch.*"]
 exclude = ["tests"]
 
 [tool.setuptools.package-data]
@@ -91,7 +92,7 @@ lint.unfixable = [ # list of rules to consider non-autofix-able.
     "ERA001", # Found commented-out code
     "F401",   # unused imports
 ]
-lint.ignore = ["ANN", "COM", "D203", "D212", "FBT","ISC001", "N806", "T201"]
+lint.ignore = ["ANN", "COM", "CPY001", "D203", "D212", "FBT","ISC001", "N806", "T201"]
 
 extend-exclude = []
 line-length = 119   # Same as flake8 and black

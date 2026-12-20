@@ -118,8 +118,6 @@ plugins:
         - https://mkdocstrings.github.io/autorefs/objects.inv
         paths: [src]
         options:
-          docstring_options:
-            ignore_init_summary: false
           docstring_section_style: table
           docstring_style: sphinx
           filters: ["!^_"]

@@ -2,9 +2,12 @@
 
 # %% Import
 import argparse
+import logging
 import sys
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
+from cookiecutter.exceptions import CookiecutterException, FailedHookException
 
 from scilaunch.project import create
 
@@ -54,8 +57,19 @@ def main():
     if FLAGS.out_dir:
         FLAGS.out = FLAGS.out_dir
 
+    # cookiecutter logs a full traceback if a template hook fails; the hooks explain the reason themselves
+    logging.getLogger("cookiecutter.hooks").setLevel(logging.CRITICAL)
+
     # Create a directory structure for a research project
-    create(out_dir=FLAGS.out, verbose=FLAGS.verbose)
+    try:
+        create(out_dir=FLAGS.out, verbose=FLAGS.verbose)
+    except FailedHookException:
+        # The template hook has printed the reason already (e.g., a missing package manager)
+        print("\033[31m\nscilaunch stopped (see above). The incomplete project folder was removed.\033[0m\n")
+        return 1
+    except CookiecutterException as e:
+        print(f"\033[31m\nscilaunch stopped: {e}\033[0m\n")
+        return 1
 
     return 0
 

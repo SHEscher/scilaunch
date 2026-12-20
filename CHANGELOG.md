@@ -6,6 +6,7 @@
 * add the option to skip check of the local template
 * let users choose the package manager for the project environment (`pixi`, `uv`, `conda`, `pip`, or `none`);
   `package_manager` replaces `create_conda_env` in `~/.cookiecutterrc` (migrated automatically)
+* stop without a traceback if a template hook fails (e.g., when the chosen package manager is missing)
 * minor clean-ups
 
 ## 0.3.1

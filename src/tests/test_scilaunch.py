@@ -9,12 +9,14 @@ Run with:
 
 # %% Import
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
 import toml
 import yaml
-from scilaunch import configs, project
+from cookiecutter.exceptions import FailedHookException
+from scilaunch import configs, main, project
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -225,6 +227,20 @@ def test_create(temp_scilaunch_cache):
     assert (scilaunch_cache / test_project_name).exists()
     assert toml.load(scilaunch_cache / test_project_name / "pyproject.toml")["project"]["name"] == test_project_name
 
+
+# scilaunch.main
+def test_main_stops_on_hook_failure(capsys, monkeypatch):
+    """Test that main() stops without a traceback if a template hook fails (e.g., missing package manager)."""
+
+    def failing_create(**_kwargs):
+        msg = "Hook script failed (exit status: 1)"
+        raise FailedHookException(msg)
+
+    monkeypatch.setattr(main, "create", failing_create)
+    monkeypatch.setattr(sys, "argv", ["scilaunch"])
+    assert main.main() == 1
+    out, _ = capsys.readouterr()
+    assert "scilaunch stopped" in out
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

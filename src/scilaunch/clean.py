@@ -27,6 +27,8 @@ from pathlib import Path, PurePosixPath
 
 import tomli_w
 
+from scilaunch.errors import ScilaunchError
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -70,9 +72,13 @@ def find_project_root(start: str | Path) -> Path | None:
 
 
 def load_manifest(root: Path) -> dict:
-    """Load the `.scilaunch` project file."""
-    with (root / MANIFEST_NAME).open("rb") as f:
-        return tomllib.load(f)
+    """Load the `.scilaunch` project file (raises ScilaunchError if it is no valid TOML)."""
+    try:
+        with (root / MANIFEST_NAME).open("rb") as f:
+            return tomllib.load(f)
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        msg = f"'{root / MANIFEST_NAME}' is not valid TOML: {e}\nFix the file (e.g., restore it with git)."
+        raise ScilaunchError(msg) from e
 
 
 def save_manifest(root: Path, manifest: dict) -> None:

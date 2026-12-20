@@ -10,9 +10,42 @@ from pathlib import Path
 from cookiecutter.exceptions import CookiecutterException, FailedHookException
 
 from scilaunch.clean import clean_main
+from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
+
+
+def _print_error(msg: str) -> None:
+    """Print an error message in red to stderr."""
+    print(f"\033[31m\n{msg}\033[0m\n", file=sys.stderr)
+
+
+def run_command(command, *args, **kwargs) -> int:
+    """
+    Run a `scilaunch` command, and report known errors without a traceback.
+
+    :param command: Function to run (e.g., `create` or `clean_main`).
+    :param args: Positional arguments passed to the command.
+    :param kwargs: Keyword arguments passed to the command.
+    :return: Exit code (0: success, 1: error, 130: stopped by the user with Ctrl+C).
+    """
+    try:
+        exit_code = command(*args, **kwargs)
+    except FailedHookException:
+        # The template hook has printed the reason already (e.g., a missing package manager)
+        _print_error("scilaunch stopped (see above). The incomplete project folder was removed.")
+        return 1
+    except (CookiecutterException, ScilaunchError) as e:
+        _print_error(f"scilaunch stopped: {e}")
+        return 1
+    except KeyboardInterrupt:
+        _print_error("scilaunch was stopped.")
+        return 130
+    except EOFError:  # a prompt got no input (e.g., stdin was closed)
+        _print_error("scilaunch stopped: no input for a prompt.")
+        return 1
+    return 0 if exit_code is None else exit_code
 
 
 def main():
@@ -39,7 +72,7 @@ def main():
     """
     # Subcommand: scilaunch clean (a parent directory named 'clean' must be given as './clean' or via -o)
     if sys.argv[1:2] == ["clean"]:
-        return clean_main(sys.argv[2:])
+        return run_command(clean_main, sys.argv[2:])
 
     # Parse arguments
     parser = argparse.ArgumentParser(
@@ -93,17 +126,7 @@ def main():
     logging.getLogger("cookiecutter.hooks").setLevel(logging.CRITICAL)
 
     # Create a directory structure for a research project
-    try:
-        create(out_dir=FLAGS.out, verbose=FLAGS.verbose)
-    except FailedHookException:
-        # The template hook has printed the reason already (e.g., a missing package manager)
-        print("\033[31m\nscilaunch stopped (see above). The incomplete project folder was removed.\033[0m\n")
-        return 1
-    except CookiecutterException as e:
-        print(f"\033[31m\nscilaunch stopped: {e}\033[0m\n")
-        return 1
-
-    return 0
+    return run_command(create, out_dir=FLAGS.out, verbose=FLAGS.verbose)
 
 
 # %% __main__  >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o

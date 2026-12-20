@@ -351,8 +351,43 @@ def test_main_stops_on_hook_failure(capsys, monkeypatch):
     monkeypatch.setattr(main, "create", failing_create)
     monkeypatch.setattr(sys, "argv", ["scilaunch"])
     assert main.main() == 1
-    out, _ = capsys.readouterr()
-    assert "scilaunch stopped" in out
+    out, err = capsys.readouterr()
+    assert "scilaunch stopped" in err
+    assert not out
+
+
+def test_main_reports_invalid_cookiecutterrc(capsys, monkeypatch):
+    """Test that main() prints problems with the user's config to stderr, without a traceback."""
+    write_rc("default_context:\n    package_manager: poetry\n")
+    monkeypatch.setattr(sys, "argv", ["scilaunch"])
+    assert main.main() == 1
+    out, err = capsys.readouterr()
+    assert f"scilaunch stopped: Invalid value for 'package_manager' in '{project.COOKIECUTTERRC}'" in err
+    assert "Choose one of: pixi, uv, conda, pip, none" in err
+    assert "Traceback" not in out + err
+
+
+@pytest.mark.parametrize(
+    ("error", "exit_code", "message"), [(KeyboardInterrupt, 130, "scilaunch was stopped"), (EOFError, 1, "no input")]
+)
+def test_main_stopped_by_user(capsys, monkeypatch, error, exit_code, message):
+    """Test that main() stops quietly on Ctrl+C (exit code 130) and on missing input for a prompt."""
+
+    def interrupted_create(**_kwargs):
+        raise error
+
+    monkeypatch.setattr(main, "create", interrupted_create)
+    monkeypatch.setattr(sys, "argv", ["scilaunch"])
+    assert main.main() == exit_code
+    assert message in capsys.readouterr().err
+
+
+def test_main_clean_reports_invalid_manifest(tmp_path, capsys, monkeypatch):
+    """Test that `scilaunch clean` reports an invalid `.scilaunch` file without a traceback."""
+    (tmp_path / clean.MANIFEST_NAME).write_text("[[examples]\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "clean", str(tmp_path)])
+    assert main.main() == 1
+    assert f"'{tmp_path / clean.MANIFEST_NAME}' is not valid TOML" in capsys.readouterr().err
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

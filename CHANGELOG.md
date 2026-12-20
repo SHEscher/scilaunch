@@ -5,7 +5,10 @@
 * make it possible to continue when no template fetch is possible
 * add the option to skip check of the local template
 * let users choose the package manager for the project environment (`pixi`, `uv`, `conda`, `pip`, or `none`);
-  `package_manager` replaces `create_conda_env` in `~/.cookiecutterrc` (migrated automatically)
+  `package_manager` replaces `create_conda_env` in `~/.cookiecutterrc` (migrated automatically:
+  `true` becomes `conda`, `false` becomes `none`)
+* rewrite `~/.cookiecutterrc` only when something changes, atomically, and after saving the original file as
+  `~/.cookiecutterrc.scilaunch-backup`; stop with a clear message (no traceback) on invalid values in it
 * let users choose the notebook tool (`marimo` or `jupyter`); a Jupyter kernel is only registered for `jupyter`
 * add `scilaunch clean` to review and delete the template's example files in stages
   (tagged in the new project file `.scilaunch`); it only acts inside the project, skips symlinked paths,

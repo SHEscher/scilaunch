@@ -302,6 +302,18 @@ def test_create_cookiecutterrc(capsys, temp_cookiecutterrc):
     assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
 
 
+def test_create_cookiecutterrc_quotes_values():
+    """Test that names and emails with quotes, backslashes, and umlauts give valid YAML in `.cookiecutterrc`."""
+    full_name = 'Ann "AJ" O\'Neil-M\u00fcller \\ PhD'
+    email = "ann.o'neil@example.com"
+    project.create_cookiecutterrc(no_input=True, extra_context={"full_name": full_name, "email": email})
+    text = project.COOKIECUTTERRC.read_text(encoding="utf-8")
+    default_context = yaml.safe_load(text)["default_context"]
+    assert default_context["full_name"] == full_name
+    assert default_context["email"] == email
+    assert "M\u00fcller" in text  # readable, not escaped
+
+
 # scilaunch.project: update of the local template clone
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 

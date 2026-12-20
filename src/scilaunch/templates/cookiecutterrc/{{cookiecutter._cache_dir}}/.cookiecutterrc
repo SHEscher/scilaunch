@@ -1,6 +1,6 @@
 default_context:
-    full_name: "{{ cookiecutter.full_name }}"
-    email: "{{ cookiecutter.email }}"
+    full_name: '{{ cookiecutter.full_name | replace("'", "''") }}'
+    email: '{{ cookiecutter.email | replace("'", "''") }}'
     package_manager: {{ cookiecutter.package_manager }}
     notebook: {{ cookiecutter.notebook }}
     init_git: {{ cookiecutter.init_git }}

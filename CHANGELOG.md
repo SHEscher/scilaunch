@@ -15,6 +15,8 @@
   and finally offers to remove the note about the example files from `README.md`
 * stop without a traceback if a template hook fails (e.g., when the chosen package manager is missing)
 * end with the next steps (`cd` into the new project folder first; printed by the template)
+* drop the dependencies `GitPython` and `python-box`; the template update check works without git, compares with
+  the clone's upstream branch, and only fast-forwards a clone without local commits or changes
 * minor clean-ups
 
 ## 0.3.1

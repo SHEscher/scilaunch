@@ -1,7 +1,8 @@
 """
 Configuration file for `scilaunch`.
 
-Relevant paths and links are stored in the form of a JSON file, which is loaded into a `box.Box` object.
+Relevant paths and links are stored in a nested dictionary, which is turned into nested `SimpleNamespace` objects
+for attribute access (e.g., `path_to.templates.local.research_project`).
 
 ```python
 _paths_json = {
@@ -18,8 +19,7 @@ _paths_json = {
 
 # %% Imports
 from pathlib import Path
-
-from box import Box
+from types import SimpleNamespace
 
 # %% Config class & functions & objects  o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -33,6 +33,12 @@ _paths_json = {
     }
 }
 
-path_to = Box(_paths_json)
+
+def _to_namespace(mapping: dict) -> SimpleNamespace:
+    """Turn a nested dictionary into nested `SimpleNamespace` objects for attribute access."""
+    return SimpleNamespace(**{k: _to_namespace(v) if isinstance(v, dict) else v for k, v in mapping.items()})
+
+
+path_to = _to_namespace(_paths_json)
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

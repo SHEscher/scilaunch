@@ -2,6 +2,7 @@ default_context:
     full_name: "{{ cookiecutter.full_name }}"
     email: "{{ cookiecutter.email }}"
     package_manager: {{ cookiecutter.package_manager }}
+    notebook: {{ cookiecutter.notebook }}
     init_git: {{ cookiecutter.init_git }}
 abbreviations:
     rp: https://github.com/SHEscher/research-project.git

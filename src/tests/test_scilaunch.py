@@ -156,6 +156,19 @@ def test_check_choices_in_cookiecutterrc(temp_cookiecutterrc):
     with pytest.raises(ValueError, match="Invalid value for 'package_manager': poetry"):
         project.check_choices_in_cookiecutterrc()
 
+    # Notebook tool
+    cookiecutterrc["default_context"]["package_manager"] = "pixi"
+    cookiecutterrc["default_context"]["notebook"] = "jupyter"
+    with project.COOKIECUTTERRC.open("w") as f:
+        yaml.dump(cookiecutterrc, f)
+    project.check_choices_in_cookiecutterrc()
+
+    cookiecutterrc["default_context"]["notebook"] = "vscode"
+    with project.COOKIECUTTERRC.open("w") as f:
+        yaml.dump(cookiecutterrc, f)
+    with pytest.raises(ValueError, match="Invalid value for 'notebook': vscode"):
+        project.check_choices_in_cookiecutterrc()
+
 
 def test_migrate_cookiecutterrc(capsys, temp_cookiecutterrc):
     """Test migrate_cookiecutterrc()."""

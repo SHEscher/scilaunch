@@ -8,6 +8,10 @@
         "pip",
         "none"
     ],
+    "notebook": [
+        "marimo",
+        "jupyter"
+    ],
     "init_git": true,
     "_cache_dir": "scilaunch",
     "__prompts__": {
@@ -20,6 +24,11 @@
             "conda": "conda",
             "pip": "pip + venv",
             "none": "none (no environment setup)"
+        },
+        "notebook": {
+            "__prompt__": "Set the default notebook tool for new projects:",
+            "marimo": "marimo (recommended: reactive notebooks, stored as plain Python files)",
+            "jupyter": "Jupyter (.ipynb, registers the environment as Jupyter kernel)"
         },
         "init_git": "Set the default option for initializing a git repository in new project folders:"
     }

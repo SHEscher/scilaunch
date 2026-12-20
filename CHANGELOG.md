@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.3.2
+## 0.4.0
 
 * make it possible to continue when no template fetch is possible
-* add option to skip check of local template
+* add the option to skip check of the local template
 * minor clean-ups
 
 ## 0.3.1
@@ -14,7 +14,7 @@
 ## 0.3.0
 
 * simplify settings further
-* return version info via flag
+* return version info via a flag
 * upgrade deps
 * minor clean-ups
 
@@ -42,7 +42,7 @@
 ### Misc
 
 * add the last-update badge to README.md
-* add script to auto update last-update badge
+* add a script to auto-update last-update badge
 * bump cookiecutter version to 2.5.0 to use [nested configuration files](https://cookiecutter.readthedocs.io/en/stable/advanced/nested_config_files.html#nested-configuration-files)
 * switch some defaults to boolean values
 

@@ -167,4 +167,14 @@ def test_clean_keeps_git_tracked_files(project, capsys):
     assert not (project / DATA_FILES[0]).exists()
 
 
+def test_main_help_lists_clean(capsys, monkeypatch):
+    """Test that `scilaunch --help` lists the clean command."""
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "--help"])
+    with pytest.raises(SystemExit):
+        main.main()
+    out = capsys.readouterr().out
+    assert "scilaunch clean [-h] [-l] [-y] [PROJECT_DIR]" in out
+    assert "commands:\n  clean" in out
+
+
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

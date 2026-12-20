@@ -41,9 +41,30 @@ def main():
         return clean_main(sys.argv[2:])
 
     # Parse arguments
-    parser = argparse.ArgumentParser(description="Create a research project structure.")
-    parser.add_argument("out", type=str, nargs="?", help="Target parent / output directory", default=Path.cwd())
-    parser.add_argument("-o", "--out_dir", type=str, help="Target parent / output directory")
+    parser = argparse.ArgumentParser(
+        prog="scilaunch",
+        usage=(
+            "%(prog)s [-h] [-o OUT_DIR] [-v] [-V] [PARENT_DIR]\n"
+            "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]"
+        ),
+        # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
+        description=(
+            "Create a research project structure, or tidy up an existing one.\n\n"
+            "commands:\n"
+            "  clean       Review and delete the example files of a project in stages\n"
+            "              (see: scilaunch clean --help)"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "out",
+        metavar="PARENT_DIR",
+        type=str,
+        nargs="?",
+        default=Path.cwd(),
+        help="Parent directory of the new project (default: current directory)",
+    )
+    parser.add_argument("-o", "--out_dir", type=str, help="Parent directory of the new project (same as PARENT_DIR)")
     parser.add_argument("-v", "--verbose", action=argparse.BooleanOptionalAction, default=False, help="verbose output")
     parser.add_argument(
         "-V",

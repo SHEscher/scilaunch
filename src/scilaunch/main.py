@@ -9,7 +9,7 @@ from pathlib import Path
 
 from cookiecutter.exceptions import CookiecutterException, FailedHookException
 
-from scilaunch.clean import clean_main, is_valid_clean_invocation
+from scilaunch.clean import clean_main
 from scilaunch.project import create
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -34,10 +34,11 @@ def main():
     To review and delete the example files of a project in stages, run (see `scilaunch clean --help`):
 
         scilaunch clean [PROJECT_DIR]
+
+    To create a project in a parent directory named 'clean', run `scilaunch ./clean` or `scilaunch -o clean`.
     """
-    # Subcommand: scilaunch clean (a parent directory named 'clean' can be given as './clean' or via -o,
-    # or any args not recognized by `clean` fall through to normal project creation with 'clean' as PARENT_DIR)
-    if sys.argv[1:2] == ["clean"] and is_valid_clean_invocation(sys.argv[2:]):
+    # Subcommand: scilaunch clean (a parent directory named 'clean' must be given as './clean' or via -o)
+    if sys.argv[1:2] == ["clean"]:
         return clean_main(sys.argv[2:])
 
     # Parse arguments

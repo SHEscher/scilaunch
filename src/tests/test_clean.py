@@ -149,13 +149,29 @@ def test_main_dispatches_clean(project, monkeypatch):
     assert main.main() == 0
 
 
-def test_main_treats_unknown_clean_args_as_parent_dir(monkeypatch):
-    """Test that `scilaunch clean -v` creates a project in the folder 'clean' instead of running the clean command."""
+def test_main_rejects_unknown_clean_args(monkeypatch, capsys):
+    """Test that `scilaunch clean` with unknown args stops with a hint instead of creating a project."""
+
+    def fail(**_kwargs):
+        pytest.fail("create() must not be called")
+
+    monkeypatch.setattr(main, "create", fail)
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "clean", "--dry-run"])
+    with pytest.raises(SystemExit) as exit_info:
+        main.main()
+    assert exit_info.value.code == 2  # noqa: PLR2004
+    err = capsys.readouterr().err
+    assert "unrecognized arguments: --dry-run" in err
+    assert "`scilaunch ./clean` or `scilaunch -o clean`" in err
+
+
+def test_main_creates_project_in_folder_clean(monkeypatch):
+    """Test that `scilaunch ./clean -v` creates a project in the folder 'clean'."""
     calls = {}
     monkeypatch.setattr(main, "create", lambda **kwargs: calls.update(kwargs))
-    monkeypatch.setattr(sys, "argv", ["scilaunch", "clean", "-v"])
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "./clean", "-v"])
     assert main.main() == 0
-    assert calls == {"out_dir": "clean", "verbose": True}
+    assert calls == {"out_dir": "./clean", "verbose": True}
 
 
 def test_clean_keeps_used_files(project, capsys):

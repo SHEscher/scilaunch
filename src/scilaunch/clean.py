@@ -349,15 +349,15 @@ def build_clean_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def is_valid_clean_invocation(argv: list[str]) -> bool:
-    """Check whether `argv` (the args after `clean`) are all recognized by the `clean` subcommand's parser."""
-    _, unknown = build_clean_parser().parse_known_args(argv)
-    return not unknown
-
-
 def clean_main(argv: list[str] | None = None) -> int:
-    """Run `scilaunch clean` from the command line."""
-    args = build_clean_parser().parse_args(argv)
+    """Run `scilaunch clean` from the command line (exits with status 2 on unrecognized arguments)."""
+    parser = build_clean_parser()
+    args, unknown = parser.parse_known_args(argv)
+    if unknown:
+        parser.error(
+            f"unrecognized arguments: {' '.join(unknown)}\n"
+            "To create a project in a folder named 'clean', run `scilaunch ./clean` or `scilaunch -o clean`."
+        )
     return clean(project_dir=args.project_dir, list_only=args.list, yes=args.yes)
 
 

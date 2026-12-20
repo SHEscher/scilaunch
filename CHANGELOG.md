@@ -8,7 +8,8 @@
   `package_manager` replaces `create_conda_env` in `~/.cookiecutterrc` (migrated automatically)
 * let users choose the notebook tool (`marimo` or `jupyter`); a Jupyter kernel is only registered for `jupyter`
 * add `scilaunch clean` to review and delete the template's example files in stages
-  (tagged in the new project file `.scilaunch`)
+  (tagged in the new project file `.scilaunch`); it only acts inside the project, skips symlinked paths,
+  and finally offers to remove the note about the example files from `README.md`
 * stop without a traceback if a template hook fails (e.g., when the chosen package manager is missing)
 * end with the next steps (`cd` into the new project folder first; printed by the template)
 * minor clean-ups

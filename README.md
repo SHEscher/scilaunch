@@ -114,6 +114,10 @@ scilaunch clean --list  # only list the remaining example files
 
 Example files that you have modified, use in your own code (e.g., import), or track with `git`
 are never deleted without asking.
+`scilaunch clean` only acts inside the project: it skips entries that go through a symlink
+(e.g., a `data/` folder linked to a real dataset) or lead out of the project,
+and it only removes example folders that it emptied itself.
+Once no example files are left, it offers to remove the note about them from the project's `README.md`.
 
 ---
 

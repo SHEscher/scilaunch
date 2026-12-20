@@ -198,7 +198,7 @@ def test_main_creates_project_in_folder_clean(monkeypatch):
     monkeypatch.setattr(main, "create", lambda **kwargs: calls.update(kwargs))
     monkeypatch.setattr(sys, "argv", ["scilaunch", "./clean", "-v"])
     assert main.main() == 0
-    assert calls == {"out_dir": "./clean", "verbose": True}
+    assert calls == {"out_dir": "./clean", "check_local_template": True, "verbose": True}
 
 
 def test_clean_keeps_used_files(project, capsys):

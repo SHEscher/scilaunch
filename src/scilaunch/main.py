@@ -64,6 +64,10 @@ def main():
     If no target/output directory is set,
     the current working directory is used as the parent directory for the initialized research project.
 
+    To skip the update check of the local template clone (e.g., when offline), run:
+
+        scilaunch --no-template-check
+
     To review and delete the example files of a project in stages, run (see `scilaunch clean --help`):
 
         scilaunch clean [PROJECT_DIR]
@@ -78,7 +82,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog="scilaunch",
         usage=(
-            "%(prog)s [-h] [-o OUT_DIR] [-v] [-V] [PARENT_DIR]\n"
+            "%(prog)s [-h] [-o OUT_DIR] [--no-template-check] [-v] [-V] [PARENT_DIR]\n"
             "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]"
         ),
         # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
@@ -98,7 +102,13 @@ def main():
         default=Path.cwd(),
         help="Parent directory of the new project (default: current directory)",
     )
-    parser.add_argument("-o", "--out_dir", type=str, help="Parent directory of the new project (same as PARENT_DIR)")
+    parser.add_argument("-o", "--out-dir", type=str, help="Parent directory of the new project (same as PARENT_DIR)")
+    parser.add_argument("--out_dir", dest="out_dir", type=str, help=argparse.SUPPRESS)  # former spelling
+    parser.add_argument(
+        "--no-template-check",
+        action="store_true",
+        help="Skip the update check of the local template clone (~/.cookiecutters/research-project)",
+    )
     parser.add_argument("-v", "--verbose", action=argparse.BooleanOptionalAction, default=False, help="verbose output")
     parser.add_argument(
         "-V",
@@ -108,9 +118,7 @@ def main():
         help="Display scilaunch version information",
     )
 
-    # Extract arguments with flags
-    FLAGS, _ = parser.parse_known_args()
-    # We use this to allow for both positional and flag arguments (since we just have this one argument)
+    FLAGS = parser.parse_args()
 
     if FLAGS.version:
         try:
@@ -126,7 +134,12 @@ def main():
     logging.getLogger("cookiecutter.hooks").setLevel(logging.CRITICAL)
 
     # Create a directory structure for a research project
-    return run_command(create, out_dir=FLAGS.out, verbose=FLAGS.verbose)
+    return run_command(
+        create,
+        out_dir=FLAGS.out,
+        check_local_template=not FLAGS.no_template_check,
+        verbose=FLAGS.verbose,
+    )
 
 
 # %% __main__  >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o

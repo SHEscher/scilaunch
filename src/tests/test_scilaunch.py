@@ -591,6 +591,35 @@ def test_main_stopped_by_user(capsys, monkeypatch, error, exit_code, message):
     assert message in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("args", "out_dir", "check_local_template"),
+    [
+        (["PARENT"], "PARENT", True),
+        (["-o", "PARENT"], "PARENT", True),
+        (["--out-dir", "PARENT"], "PARENT", True),
+        (["--out_dir", "PARENT"], "PARENT", True),  # former spelling, kept as alias
+        (["--no-template-check", "PARENT"], "PARENT", False),
+    ],
+)
+def test_main_passes_options_to_create(monkeypatch, args, out_dir, check_local_template):
+    """Test that main() passes the output directory and the template check option on to create()."""
+    calls = []
+    monkeypatch.setattr(main, "create", lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", *args])
+    assert main.main() == 0
+    assert calls == [{"out_dir": out_dir, "check_local_template": check_local_template, "verbose": False}]
+
+
+def test_main_rejects_unknown_option(capsys, monkeypatch):
+    """Test that main() stops with argparse's usage error on an unknown option, instead of ignoring it."""
+    monkeypatch.setattr(main, "create", lambda **_kwargs: pytest.fail("create() must not run"))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "--no-tempalte-check"])
+    with pytest.raises(SystemExit) as exc_info:
+        main.main()
+    assert exc_info.value.code == 2  # noqa: PLR2004
+    assert "unrecognized arguments: --no-tempalte-check" in capsys.readouterr().err
+
+
 def test_main_clean_reports_invalid_manifest(tmp_path, capsys, monkeypatch):
     """Test that `scilaunch clean` reports an invalid `.scilaunch` file without a traceback."""
     (tmp_path / clean.MANIFEST_NAME).write_text("[[examples]\n", encoding="utf-8")

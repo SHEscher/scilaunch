@@ -51,7 +51,7 @@ A tiny program for you that lays the foundation for great discoveries.
     ```
 2. `scilaunch` prepares your research code as `Python` package ready for `import`
 
-3. `scilaunch` offers to set up a `conda` environment, and prepares it as `jupyter` kernel
+3. `scilaunch` sets up a project environment with the package manager of your choice (`pixi`, `uv`, `conda`, or `pip`), and prepares it as `jupyter` kernel
 
 4. and `scilaunch` can init your `git` repository
 
@@ -77,7 +77,7 @@ Alternatively, install from the GitHub repo:
 pip install -U git+https://github.com/SHEscher/scilaunch.git
 ```
 
-It is also recommended to have [`conda`](https://docs.conda.io/projects/conda/en/latest/user-guide/install/index.html) installed.
+It is also recommended to have a package manager installed, e.g., [`pixi`](https://pixi.sh) (default; recommended for multi-language projects) or [`uv`](https://docs.astral.sh/uv/) (Python-only projects).
 
 ### 🚀 Run `scilaunch`
 

@@ -1,13 +1,26 @@
 {
     "full_name": "NAME LASTNAME",
     "email": "NAME@EXAMPLE.com",
-    "create_conda_env": true,
+    "package_manager": [
+        "pixi",
+        "uv",
+        "conda",
+        "pip",
+        "none"
+    ],
     "init_git": true,
     "_cache_dir": "scilaunch",
     "__prompts__": {
         "full_name": "Provide the default author name for new projects:",
         "email": "Provide the default author's email address:",
-        "create_conda_env": "Set the default option for creating a conda environment in new projects:",
+        "package_manager": {
+            "__prompt__": "Set the default package manager to set up the environment of new projects:",
+            "pixi": "pixi (recommended for multi-language projects, e.g., Python & R)",
+            "uv": "uv (recommended for Python-only projects)",
+            "conda": "conda",
+            "pip": "pip + venv",
+            "none": "none (no environment setup)"
+        },
         "init_git": "Set the default option for initializing a git repository in new project folders:"
     }
 }

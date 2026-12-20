@@ -1,7 +1,7 @@
 default_context:
     full_name: "{{ cookiecutter.full_name }}"
     email: "{{ cookiecutter.email }}"
-    create_conda_env: {{ cookiecutter.create_conda_env }}
+    package_manager: {{ cookiecutter.package_manager }}
     init_git: {{ cookiecutter.init_git }}
 abbreviations:
     rp: https://github.com/SHEscher/research-project.git

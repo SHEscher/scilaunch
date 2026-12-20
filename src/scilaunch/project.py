@@ -92,6 +92,61 @@ def check_booleans_in_cookiecutterrc() -> None:
             yaml.dump(cookiecutterrc, f, sort_keys=False, indent=4)
 
 
+def check_choices_in_cookiecutterrc() -> None:
+    """Check that the `.cookiecutterrc` file sets valid values for choice variables (e.g., `package_manager`)."""
+    with COOKIECUTTERRC.open() as f:
+        cookiecutterrc = yaml.safe_load(f)
+
+    with Path(path_to.templates.local.cookiecutterrc, "cookiecutter.json").open() as f:
+        cookiecutter_json = json.load(f)
+
+    for key, choices in cookiecutter_json.items():
+        if not isinstance(choices, list):
+            continue
+        crc_val = cookiecutterrc["default_context"].get(key)
+        if crc_val is not None and crc_val not in choices:
+            msg = (
+                f"Invalid value for '{key}': {crc_val}."
+                f"\nPlease check '{COOKIECUTTERRC}' and choose one of: {', '.join(choices)}."
+            )
+            raise ValueError(msg)
+
+
+def migrate_cookiecutterrc() -> None:
+    """
+    Migrate outdated keys in the `.cookiecutterrc` file.
+
+    Since `scilaunch` 0.4.0, `package_manager` replaces `create_conda_env`:
+    `create_conda_env: true` becomes `package_manager: conda`. For `false`, the key is only removed,
+    since it rather meant "no conda" than "no environment", so the template's default package manager applies.
+    """
+    with COOKIECUTTERRC.open() as f:
+        cookiecutterrc = yaml.safe_load(f)
+
+    default_context = cookiecutterrc.get("default_context", {})
+    if "create_conda_env" not in default_context:
+        return
+
+    create_conda_env = default_context.pop("create_conda_env")
+    if isinstance(create_conda_env, str):
+        create_conda_env = _check_str_to_bool(create_conda_env)
+    elif isinstance(create_conda_env, (int, float)) and not isinstance(create_conda_env, bool):
+        create_conda_env = _check_int_to_bool(create_conda_env)
+    if create_conda_env:
+        default_context.setdefault("package_manager", "conda")
+        replacement = f"'package_manager: {default_context['package_manager']}'"
+    else:
+        replacement = "the template's default package manager"
+
+    print(
+        f"\033[33m\nUpdating {COOKIECUTTERRC}: 'create_conda_env' is replaced by {replacement}.\n"
+        f"To set your own default, add 'package_manager: <pixi|uv|conda|pip|none>' under 'default_context' "
+        f"in this file.\033[0m"
+    )
+    with COOKIECUTTERRC.open("w") as f:
+        yaml.dump(cookiecutterrc, f, sort_keys=False, indent=4)
+
+
 def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
     """
     Create the `.cookiecutterrc` file.
@@ -142,7 +197,9 @@ def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
         )
 
     else:
+        migrate_cookiecutterrc()
         check_booleans_in_cookiecutterrc()
+        check_choices_in_cookiecutterrc()
         if verbose:
             print(f"\nUsing existing {COOKIECUTTERRC} to fill defaults.\n")
 

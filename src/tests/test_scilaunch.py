@@ -52,7 +52,7 @@ def temp_cookiecutterrc():
         "default_context": {
             "full_name": "Test Author",
             "email": "pytest@author.me",
-            "create_conda_env": "y",
+            "create_conda_env": "y",  # legacy key, replaced by package_manager
             "init_git": "no",
             "linting": "ruff",
         },
@@ -125,17 +125,65 @@ def test_check_booleans_in_cookiecutterrc(capsys, temp_cookiecutterrc):
         cookiecutterrc = yaml.safe_load(f)
 
     # Check if boolean values are updated
-    assert cookiecutterrc["default_context"]["create_conda_env"] is True
     assert cookiecutterrc["default_context"]["init_git"] is False
     assert ".cookiecutterrc boolean default values ..." in out
 
     # Check in valid case
-    cookiecutterrc["default_context"]["create_conda_env"] = "invalid"
+    cookiecutterrc["default_context"]["init_git"] = "invalid"
     with project.COOKIECUTTERRC.open("w") as f:
         yaml.dump(cookiecutterrc, f)
 
-    with pytest.raises(TypeError, match="Invalid type for 'create_conda_env':"):
+    with pytest.raises(TypeError, match="Invalid type for 'init_git':"):
         project.check_booleans_in_cookiecutterrc()
+
+
+def test_check_choices_in_cookiecutterrc(temp_cookiecutterrc):
+    """Test check_choices_in_cookiecutterrc()."""
+    cookiecutterrc = temp_cookiecutterrc
+
+    # Valid choice
+    cookiecutterrc["default_context"]["package_manager"] = "uv"
+    with project.COOKIECUTTERRC.open("w") as f:
+        yaml.dump(cookiecutterrc, f)
+    project.check_choices_in_cookiecutterrc()
+
+    # Invalid choice
+    cookiecutterrc["default_context"]["package_manager"] = "poetry"
+    with project.COOKIECUTTERRC.open("w") as f:
+        yaml.dump(cookiecutterrc, f)
+    with pytest.raises(ValueError, match="Invalid value for 'package_manager': poetry"):
+        project.check_choices_in_cookiecutterrc()
+
+
+def test_migrate_cookiecutterrc(capsys, temp_cookiecutterrc):
+    """Test migrate_cookiecutterrc()."""
+    _ = temp_cookiecutterrc  # contains the legacy key: create_conda_env: "y"
+
+    project.migrate_cookiecutterrc()
+    out, _ = capsys.readouterr()
+    with project.COOKIECUTTERRC.open() as f:
+        cookiecutterrc = yaml.safe_load(f)
+    assert "create_conda_env" not in cookiecutterrc["default_context"]
+    assert cookiecutterrc["default_context"]["package_manager"] == "conda"
+    assert "'create_conda_env' is replaced by 'package_manager: conda'" in out
+
+    # Nothing left to migrate
+    project.migrate_cookiecutterrc()
+    out, _ = capsys.readouterr()
+    assert not out
+
+    # create_conda_env: false -> key removed, the template's default package manager applies
+    del cookiecutterrc["default_context"]["package_manager"]
+    cookiecutterrc["default_context"]["create_conda_env"] = False
+    with project.COOKIECUTTERRC.open("w") as f:
+        yaml.dump(cookiecutterrc, f)
+    project.migrate_cookiecutterrc()
+    out, _ = capsys.readouterr()
+    with project.COOKIECUTTERRC.open() as f:
+        default_context = yaml.safe_load(f)["default_context"]
+    assert "create_conda_env" not in default_context
+    assert "package_manager" not in default_context
+    assert "replaced by the template's default package manager" in out
 
 
 def test_create_cookiecutterrc(capsys, temp_cookiecutterrc):
@@ -170,12 +218,13 @@ def test_create(temp_scilaunch_cache):
             "full_name": "test_author",
             "email": "test@test.ts",
             "project_name": test_project_name,
-            "create_conda_env": False,
+            "package_manager": "none",
             "init_git": False,
         },
     )
     assert (scilaunch_cache / test_project_name).exists()
     assert toml.load(scilaunch_cache / test_project_name / "pyproject.toml")["project"]["name"] == test_project_name
+
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

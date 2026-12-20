@@ -35,6 +35,7 @@ A more comprehensive contribution guide will be added in the future, in case the
 - [ ] extend `docs/`
   - [ ] add brief information & recommendations to docs for all options to choose from
   - [ ] create tutorial videos
+- [x] let user choose the package manager (order of recommendation for comprehensive template (multiple languages pixi > conda; python-only: uv > pip)
 - [ ] allow passing other `cookiecutter` templates
 - [ ] optional: implement `scilaunch example --remove` or so to remove example files
 - [ ] add files in `/.github/ISSUE_TEMPLATE/`

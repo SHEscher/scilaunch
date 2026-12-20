@@ -10,6 +10,7 @@
 * add `scilaunch clean` to review and delete the template's example files in stages
   (tagged in the new project file `.scilaunch`)
 * stop without a traceback if a template hook fails (e.g., when the chosen package manager is missing)
+* end with the next steps (`cd` into the new project folder first; printed by the template)
 * minor clean-ups
 
 ## 0.3.1

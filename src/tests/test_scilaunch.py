@@ -220,9 +220,10 @@ def test_create_cookiecutterrc(capsys, temp_cookiecutterrc):
     assert project.COOKIECUTTERRC.exists()
 
 
-def test_create(temp_scilaunch_cache):
+def test_create(temp_scilaunch_cache, capfd, monkeypatch):
     """Test create()."""
     scilaunch_cache, test_project_name = temp_scilaunch_cache
+    monkeypatch.setenv("PWD", str(scilaunch_cache))  # the calling shell's working directory (used for the `cd` hint)
 
     project.create(
         out_dir=scilaunch_cache,
@@ -239,6 +240,11 @@ def test_create(temp_scilaunch_cache):
     )
     assert (scilaunch_cache / test_project_name).exists()
     assert toml.load(scilaunch_cache / test_project_name / "pyproject.toml")["project"]["name"] == test_project_name
+    # The template hook prints the next steps (output of a subprocess, hence capfd), starting with the `cd` hint
+    out, _ = capfd.readouterr()
+    cd_hint = f"cd {test_project_name}\033[0m"
+    assert cd_hint in out
+    assert out.index(cd_hint) < out.index("scilaunch clean")
 
 
 # scilaunch.main

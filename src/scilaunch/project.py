@@ -281,6 +281,7 @@ def create(
 
     # Run cookiecutter on the template
     print("\033[4m\033[34m\nProvide information about your research project:\n\033[0m")
+    # The template's post-generation hook ends with the next steps (starting with a `cd` into the project folder)
     cookiecutter(template=str(template), overwrite_if_exists=False, output_dir=str(out_dir), **kwargs)
 
 

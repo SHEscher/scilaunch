@@ -33,8 +33,9 @@ def run_command(command, *args, **kwargs) -> int:
     try:
         exit_code = command(*args, **kwargs)
     except FailedHookException:
-        # The template hook has printed the reason already (e.g., a missing package manager)
-        _print_error("scilaunch stopped (see above). The incomplete project folder was removed.")
+        # The template hook has printed the reason already (e.g., a missing package manager). A failing pre-prompt
+        # hook stops before the project folder exists, and cookiecutter removes the folder if a later hook fails.
+        _print_error("scilaunch stopped (see above). No new project folder was left behind.")
         return 1
     except (CookiecutterException, ScilaunchError) as e:
         _print_error(f"scilaunch stopped: {e}")

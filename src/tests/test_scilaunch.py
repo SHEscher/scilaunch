@@ -572,7 +572,7 @@ def test_main_stops_on_hook_failure(capsys, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["scilaunch"])
     assert main.main() == 1
     out, err = capsys.readouterr()
-    assert "scilaunch stopped" in err
+    assert "scilaunch stopped (see above). No new project folder was left behind." in err
     assert not out
 
 

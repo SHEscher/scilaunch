@@ -22,6 +22,7 @@
   the clone's upstream branch, and only fast-forwards a clone without local commits or changes
 * require Python 3.11 or newer; drop the dependency `tomli`
 * move the development and docs tools to dependency groups (`uv sync`); remove the `requirements*.txt` files
+* run CI with `uv` instead of `tox`
 * minor clean-ups
 
 ## 0.3.1

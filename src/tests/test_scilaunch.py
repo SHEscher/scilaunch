@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import scilaunch
 import toml
 import yaml
 from cookiecutter.exceptions import FailedHookException
@@ -69,6 +70,13 @@ def temp_cookiecutterrc():
 
 
 # %% Test Functions o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
+
+
+# scilaunch
+def test_template_api():
+    """Test that TEMPLATE_API is an integer above 1, the value the template assumes for scilaunch <= 0.3.1."""
+    assert isinstance(scilaunch.TEMPLATE_API, int)
+    assert scilaunch.TEMPLATE_API > 1
 
 
 # scilaunch.configs

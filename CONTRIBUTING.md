@@ -19,12 +19,15 @@ Fork &/or clone the repo:
 git clone https://github.com/SHEscher/scilaunch.git
 ```
 
-Install the dependencies for development,
-ideally in a virtual environment in editable mode:
+Set up the development environment with [`uv`](https://docs.astral.sh/uv/).
+`uv sync` creates `.venv/` with `scilaunch` in editable mode and the `dev` dependency group:
 
 ```shell
 cd scilaunch
-pip install -e ".[develop,docs]"
+uv sync
+uv run pytest                     # run the tests
+uv run ruff check .               # lint
+uv run --group docs mkdocs serve  # preview the docs
 ```
 
 At this stage, the project is small. Contributions via pull requests are welcome.

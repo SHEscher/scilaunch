@@ -1,5 +1,0 @@
-ruff==0.14.10
-tox==4.30.2
-pytest==8.4.2
-pytest-cov
-toml==0.10.2

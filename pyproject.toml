@@ -28,8 +28,17 @@ dependencies = [
     "tomli-w>=1.0, <2.0",
 ]
 
-[project.optional-dependencies]
-develop = [
+[project.urls]
+GitHub = "https://github.com/SHEscher/scilaunch"
+Cookiecutter-Template = "https://github.com/SHEscher/research-project"
+Documentation = "https://shescher.github.io/scilaunch/"
+
+# For command line interface (CLI)
+[project.scripts]
+scilaunch = "scilaunch.main:main"
+
+[dependency-groups]
+dev = [
     "bumpver==2025.1131",
     "ruff>=0.14.10, <2.0.0",
     "tox>=4.30.2, <4.31.0",
@@ -58,15 +67,6 @@ docs = [
     "pypandoc>=1.12",  # if issue: install via conda install -c conda-forge pypandoc
 ]
 
-[project.urls]
-GitHub = "https://github.com/SHEscher/scilaunch"
-Cookiecutter-Template = "https://github.com/SHEscher/research-project"
-Documentation = "https://shescher.github.io/scilaunch/"
-
-# For command line interface (CLI)
-[project.scripts]
-scilaunch = "scilaunch.main:main"
-
 [tool.setuptools]
 platforms = ["unix", "linux", "osx", "cygwin", "win32"]
 zip-safe = false
@@ -80,9 +80,6 @@ exclude = ["tests"]
 [tool.setuptools.package-data]
 scilaunch = ["**/*.json", "**/.cookiecutterrc"]
 
-[tool.flake8]
-max-line-length = 119
-
 [tool.ruff]
 lint.select = ["ALL"]
 lint.unfixable = [ # list of rules to consider non-autofix-able.
@@ -92,8 +89,7 @@ lint.unfixable = [ # list of rules to consider non-autofix-able.
 lint.ignore = ["ANN", "COM", "CPY001", "D203", "D212", "FBT","ISC001", "N806", "T201"]
 
 extend-exclude = []
-line-length = 119   # Same as flake8 and black
-# target-version = "py311"
+line-length = 119
 src = ["src/scilaunch", "src/tests"]
 output-format = "concise" # or "full"
 
@@ -107,11 +103,6 @@ output-format = "concise" # or "full"
 [tool.ty.terminal]
 output-format = "concise" # or "full"
 
-[tool.black]
-line-length = 119
-target-version = ["py38", "py39", "py310", "py311", "py312"]
-src = ["src/scilaunch", "src/tests"]
-
 # ALL ABOVE IS ADAPTATION OF THE FORMER setup.cfg
 # ALL BELOW WAS ALREADY PART OF pyproject.toml [Oct, 2022]
 
@@ -122,20 +113,6 @@ build-backend = "setuptools.build_meta"
 [tool.pytest.ini_options]
 #addopts = "--cov=scilaunch"
 testpaths = ["src/tests"]
-
-[tool.mypy]
-mypy_path = "src"
-check_untyped_defs = true
-disallow_any_generics = true
-ignore_missing_imports = true
-no_implicit_optional = true
-show_error_codes = true
-strict_equality = true
-warn_redundant_casts = true
-warn_return_any = true
-warn_unreachable = true
-warn_unused_configs = true
-no_implicit_reexport = true
 
 [tool.coverage.run]
 data_file = "src/tests/.coverage"

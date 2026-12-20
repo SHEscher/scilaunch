@@ -16,7 +16,7 @@ import pytest
 import toml
 import yaml
 from cookiecutter.exceptions import FailedHookException
-from scilaunch import configs, main, project
+from scilaunch import clean, configs, main, project
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -245,6 +245,19 @@ def test_create(temp_scilaunch_cache, capfd, monkeypatch):
     cd_hint = f"cd {test_project_name}\033[0m"
     assert cd_hint in out
     assert out.index(cd_hint) < out.index("scilaunch clean")
+
+    # `scilaunch clean` removes the note about the example files from README.md (the template hook and scilaunch
+    # hash the note the same way), and the hook removed junk files copied from the template
+    project_dir = scilaunch_cache / test_project_name
+    assert "scilaunch clean" in (project_dir / "README.md").read_text()
+    assert not list(project_dir.rglob(".DS_Store"))
+    assert not list(project_dir.rglob("__pycache__"))
+    assert clean.clean(project_dir, yes=True) == 0
+    assert "scilaunch clean" not in (project_dir / "README.md").read_text()
+    assert "\n\n\n" not in (project_dir / "README.md").read_text()
+    manifest = clean.load_manifest(project_dir)
+    assert "examples" not in manifest
+    assert "notes" not in manifest
 
 
 # scilaunch.main

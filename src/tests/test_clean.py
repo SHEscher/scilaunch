@@ -21,6 +21,11 @@ from scilaunch import clean, main
 DATA_FILES = ["data/sub-01/anat/sub-01_T1w.nii.gz", "data/participants.tsv"]
 CODE_FILES = ["code/proj/preprocessing/freesurfer.py", "code/proj/modeling/glm.py"]
 
+# README.md with the note about the example files between marker lines
+README_BEFORE = "# Project\n\nIntro text.\n\n"
+README_NOTE = "**Example files**: The template added example files.\nDelete them with `scilaunch clean`.\n"
+README_AFTER = "## Install\n\nMore text.\n"
+
 
 @pytest.fixture
 def project(tmp_path):
@@ -43,6 +48,28 @@ def project(tmp_path):
     }
     clean.save_manifest(tmp_path, manifest)
     return tmp_path
+
+
+def readme_text(note=README_NOTE, newline="\n"):
+    """Return the text of a README.md with the marked note about the example files."""
+    text = f"{README_BEFORE}<!-- scilaunch:examples -->\n{note}<!-- /scilaunch:examples -->\n\n{README_AFTER}"
+    return text.replace("\n", newline)
+
+
+@pytest.fixture
+def project_with_note(project):
+    """Add a README.md with the marked note about the example files to the project, listed under [[notes]]."""
+    (project / "README.md").write_bytes(readme_text().encode())
+    manifest = clean.load_manifest(project)
+    manifest["notes"] = [{"file": "README.md", "sha256": clean.note_hash(README_NOTE)}]
+    clean.save_manifest(project, manifest)
+    return project
+
+
+def delete_examples(project):
+    """Delete all example files by hand (without scilaunch clean)."""
+    for file in [*DATA_FILES, *CODE_FILES]:
+        (project / file).unlink()
 
 
 def answers(monkeypatch, *replies):
@@ -305,6 +332,200 @@ def test_clean_skips_paths_outside_project(project, tmp_path_factory, capsys):
     out = capsys.readouterr().out
     assert all(f"Skipped '{entry}'" in out for entry in entries)
     assert all(entry in clean.load_manifest(project)["examples"][0]["files"] for entry in entries)
+
+
+def test_clean_skipped_entries_only(project, tmp_path_factory, capsys):
+    """Test the message when only skipped entries (behind a symlink) are left."""
+    link_to_outside_examples(project, tmp_path_factory.mktemp("dataset"), "data")
+    assert clean.clean(project, yes=True) == 0
+    capsys.readouterr()
+    assert clean.clean(project, yes=True) == 0
+    out = capsys.readouterr().out
+    assert "No example files left to delete in" in out
+    assert "(skipped entries: 2)" in out
+
+
+def test_clean_removes_note(project_with_note, capsys):
+    """Test that the note is removed from README.md once all example files are deleted, and nothing else."""
+    project = project_with_note
+    assert clean.clean(project, yes=True) == 0
+    readme = (project / "README.md").read_bytes().decode()
+    assert readme == README_BEFORE + README_AFTER
+    assert "\n\n\n" not in readme
+    assert "Removed the note about the example files from README.md" in capsys.readouterr().out
+    manifest_text = (project / ".scilaunch").read_text()
+    assert "examples" not in manifest_text  # neither the tables nor their header comments
+    assert "notes" not in manifest_text
+    assert manifest_text.startswith(clean.MANIFEST_HEADER)
+
+
+def test_clean_keeps_note_while_examples_left(project_with_note):
+    """Test that README.md stays unchanged as long as example files are left."""
+    project = project_with_note
+    (project / CODE_FILES[1]).write_text("my own model")  # modified: kept with --yes
+    assert clean.clean(project, yes=True) == 0
+    assert (project / "README.md").read_bytes() == readme_text().encode()
+    manifest = clean.load_manifest(project)
+    assert "notes" in manifest
+    assert "[[notes]]" in (project / ".scilaunch").read_text()  # header comment
+
+
+def test_clean_list_keeps_note(project_with_note):
+    """Test that --list changes nothing, even when all example files were deleted by hand."""
+    project = project_with_note
+    delete_examples(project)
+    before = {file: (project / file).read_bytes() for file in ["README.md", ".scilaunch"]}
+    assert clean.clean(project, list_only=True) == 0
+    assert all((project / file).read_bytes() == content for file, content in before.items())
+
+
+def test_clean_removes_note_when_nothing_left(project_with_note, capsys):
+    """Test that a run that starts with no example files left (deleted by hand) removes the note."""
+    project = project_with_note
+    delete_examples(project)
+    assert clean.clean(project, yes=True) == 0
+    assert "No example files left" in capsys.readouterr().out
+    assert (project / "README.md").read_bytes().decode() == README_BEFORE + README_AFTER
+    manifest = clean.load_manifest(project)
+    assert "examples" not in manifest
+    assert "notes" not in manifest
+
+
+def test_clean_removes_rewrapped_note(project_with_note):
+    """Test that a rewrapped note (only whitespace changed) counts as untouched."""
+    project = project_with_note
+    rewrapped = "  **Example files**: The template\nadded example files.  Delete them with\n`scilaunch clean`.\n"
+    (project / "README.md").write_bytes(readme_text(note=rewrapped).encode())
+    assert clean.clean(project, yes=True) == 0
+    assert (project / "README.md").read_bytes().decode() == README_BEFORE + README_AFTER
+
+
+def test_clean_keeps_edited_note(project_with_note, monkeypatch, capsys):
+    """Test that an edited note is kept with --yes, and that answering 'no' keeps it for good."""
+    project = project_with_note
+    edited = readme_text(note="My own words about the examples.\n").encode()
+    (project / "README.md").write_bytes(edited)
+    delete_examples(project)
+
+    assert clean.clean(project, yes=True) == 0
+    assert "was edited, so it stays" in capsys.readouterr().out
+    assert (project / "README.md").read_bytes() == edited
+    assert "notes" in clean.load_manifest(project)  # a later interactive run asks
+
+    answers(monkeypatch, "n")
+    assert clean.clean(project) == 0
+    out = capsys.readouterr().out
+    assert "My own words about the examples." in out  # the note is shown before asking
+    assert "Kept README.md as it is." in out
+    assert (project / "README.md").read_bytes() == edited
+    assert "notes" not in clean.load_manifest(project)
+
+    def fail(_prompt=""):
+        pytest.fail("input() must not be called")
+
+    monkeypatch.setattr("builtins.input", fail)
+    assert clean.clean(project) == 0
+    assert (project / "README.md").read_bytes() == edited
+
+
+def test_clean_removes_edited_note_on_request(project_with_note, monkeypatch):
+    """Test that an edited note is removed if the user confirms."""
+    project = project_with_note
+    (project / "README.md").write_bytes(readme_text(note="My own words.\n").encode())
+    delete_examples(project)
+    answers(monkeypatch, "y")
+    assert clean.clean(project) == 0
+    assert (project / "README.md").read_bytes().decode() == README_BEFORE + README_AFTER
+
+
+@pytest.mark.parametrize(
+    "readme",
+    [
+        f"{README_BEFORE}<!-- scilaunch:examples -->\n{README_NOTE}\n{README_AFTER}",  # only the opening marker
+        readme_text() + readme_text(),  # the block twice
+        readme_text().replace("<!-- scilaunch:examples -->", "<!-- /scilaunch:examples -->", 1),  # wrong order
+    ],
+)
+def test_clean_keeps_note_with_broken_markers(project_with_note, capsys, readme):
+    """Test that README.md stays unchanged if a marker is missing or repeated."""
+    project = project_with_note
+    (project / "README.md").write_bytes(readme.encode())
+    assert clean.clean(project, yes=True) == 0
+    assert (project / "README.md").read_bytes() == readme.encode()
+    assert "are incomplete or repeated" in capsys.readouterr().out
+    assert "notes" in clean.load_manifest(project)
+
+
+def test_clean_drops_note_entry_without_markers(project_with_note, capsys):
+    """Test that the entry is dropped silently if the user removed the note (with its markers) by hand."""
+    project = project_with_note
+    (project / "README.md").write_bytes(b"# My README\n")
+    assert clean.clean(project, yes=True) == 0
+    assert (project / "README.md").read_bytes() == b"# My README\n"
+    assert "README.md" not in capsys.readouterr().out
+    assert "notes" not in clean.load_manifest(project)
+
+
+def test_clean_drops_note_entry_without_file(project_with_note, capsys):
+    """Test that the entry is dropped silently if the user deleted the file with the note."""
+    project = project_with_note
+    (project / "README.md").unlink()
+    assert clean.clean(project, yes=True) == 0
+    assert "README.md" not in capsys.readouterr().out
+    assert "notes" not in clean.load_manifest(project)
+
+
+def test_clean_keeps_crlf_line_endings(project_with_note):
+    """Test that a README.md with CRLF line endings (and a BOM) keeps them when the note is removed."""
+    project = project_with_note
+    (project / "README.md").write_bytes(b"\xef\xbb\xbf" + readme_text(newline="\r\n").encode())
+    assert clean.clean(project, yes=True) == 0
+    expected = b"\xef\xbb\xbf" + (README_BEFORE + README_AFTER).replace("\n", "\r\n").encode()
+    assert (project / "README.md").read_bytes() == expected
+
+
+def test_clean_skips_unsafe_note_file(project_with_note, tmp_path_factory, capsys):
+    """Test that a note in a file outside the project, or behind a symlink, is skipped."""
+    project = project_with_note
+    outside = tmp_path_factory.mktemp("outside") / "README.md"
+    outside.write_bytes(readme_text().encode())
+    symlink(project / "LINKED.md", outside)
+    manifest = clean.load_manifest(project)
+    sha = manifest["notes"][0]["sha256"]
+    manifest["notes"] = [{"file": "../README.md", "sha256": sha}, {"file": "LINKED.md", "sha256": sha}]
+    clean.save_manifest(project, manifest)
+
+    assert clean.clean(project, yes=True) == 0
+    out = capsys.readouterr().out
+    assert "Skipped '../README.md'" in out
+    assert "Skipped 'LINKED.md'" in out
+    assert outside.read_bytes() == readme_text().encode()
+    assert len(clean.load_manifest(project)["notes"]) == 2  # noqa: PLR2004
+    assert (project / "README.md").read_bytes() == readme_text().encode()  # not listed: untouched
+
+
+def test_clean_hints_note_of_older_templates(project, capsys):
+    """Test that projects without [[notes]] get a hint to remove the note by hand, and README.md stays."""
+    (project / "README.md").write_text(readme_text())
+    assert clean.clean(project, yes=True) == 0
+    assert "remove the note about the example files from README.md by hand" in capsys.readouterr().out
+    assert (project / "README.md").read_text() == readme_text()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_clean_note_commit_hint(project_with_note, capsys):
+    """Test that committing the change is mentioned only in a git repository."""
+    project = project_with_note
+    assert clean.clean(project, yes=True) == 0
+    assert "Commit the change" not in capsys.readouterr().out
+
+    (project / "README.md").write_bytes(readme_text().encode())
+    manifest = clean.load_manifest(project)
+    manifest["notes"] = [{"file": "README.md", "sha256": clean.note_hash(README_NOTE)}]
+    clean.save_manifest(project, manifest)
+    subprocess.run(["git", "init", "-q", str(project)], check=True)  # noqa: S603, S607
+    assert clean.clean(project, yes=True) == 0
+    assert "Commit the change to README.md" in capsys.readouterr().out
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

@@ -8,6 +8,7 @@ Example files that the user might have adopted are asked for one by one (default
 - were modified since creation,
 - are used by other files of the project (e.g., imported), or
 - are tracked by git (the examples are left out of the first commit, so tracking them was a deliberate choice).
+Once no example files are left, it offers to remove the note about them from README.md (listed under [[notes]]).
 
     scilaunch clean [PROJECT_DIR] [--list] [--yes]
 """
@@ -34,11 +35,18 @@ else:
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 MANIFEST_NAME = ".scilaunch"
-MANIFEST_HEADER = (
-    "# scilaunch project file: https://github.com/SHEscher/scilaunch\n"
+MANIFEST_HEADER = "# scilaunch project file: https://github.com/SHEscher/scilaunch\n"
+EXAMPLES_HEADER = (
     "# [[examples]] lists the example files of the project template (path = SHA-256 at creation).\n"
-    "# Run `scilaunch clean` to review and delete them. Remove an entry to keep a file as your own.\n\n"
+    "# Run `scilaunch clean` to review and delete them. Remove an entry to keep a file as your own.\n"
 )
+NOTES_HEADER = (
+    "# [[notes]] marks the note about them in README.md (SHA-256 of its text), removed once they are gone.\n"
+)
+
+# Marker lines around the note about the example files (e.g., in README.md), invisible in rendered Markdown
+NOTE_OPEN = re.compile(r"^[ \t]*<!--[ \t]*scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
+NOTE_CLOSE = re.compile(r"^[ \t]*<!--[ \t]*/scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
 
 # Files that are searched for references to example files (e.g., imports of an example module)
 SOURCE_SUFFIXES = {".py", ".ipynb", ".r", ".rmd", ".qmd", ".jl", ".m", ".sh", ".toml", ".yaml", ".yml", ".cfg"}
@@ -68,8 +76,10 @@ def load_manifest(root: Path) -> dict:
 
 
 def save_manifest(root: Path, manifest: dict) -> None:
-    """Save the `.scilaunch` project file."""
-    (root / MANIFEST_NAME).write_text(MANIFEST_HEADER + tomli_w.dumps(manifest), encoding="utf-8")
+    """Save the `.scilaunch` project file (with header comments for the tables it contains)."""
+    header = MANIFEST_HEADER + (EXAMPLES_HEADER if "examples" in manifest else "")
+    header += NOTES_HEADER if "notes" in manifest else ""
+    (root / MANIFEST_NAME).write_text(header + "\n" + tomli_w.dumps(manifest), encoding="utf-8")
 
 
 def is_safe_entry(root: Path, entry: str) -> bool:
@@ -101,6 +111,57 @@ def skip_message(entry: str) -> str:
 def file_hash(path: Path) -> str:
     """Return the SHA-256 hash of a file."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def note_hash(text: str) -> str:
+    """
+    Return the SHA-256 hash of the text of a note, with whitespace collapsed (rewrapped text counts as untouched).
+
+    The normalization must match the post-generation hook of the project template, which writes the hash.
+    """
+    return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()
+
+
+def find_note(text: str) -> tuple[int, int, str] | None:
+    """
+    Find the note about the example files: the lines from the opening through the closing marker line.
+
+    :return: start and end of the note (incl. the line break after the closing marker) and the text between
+             the markers; None unless there is exactly one opening marker followed by exactly one closing marker
+    """
+    opening, closing = list(NOTE_OPEN.finditer(text)), list(NOTE_CLOSE.finditer(text))
+    if len(opening) != 1 or len(closing) != 1 or closing[0].start() < opening[0].end():
+        return None
+    end = closing[0].end()
+    end += 1 if text.startswith("\n", end) else 0
+    return opening[0].start(), end, text[opening[0].end() : closing[0].start()]
+
+
+def cut_note(text: str, start: int, end: int) -> str:
+    """Cut the note from `start` to `end` out of the text, and leave one blank line where the two sides meet."""
+    before, after = text[:start].splitlines(keepends=True), text[end:].splitlines(keepends=True)
+    while before and not before[-1].strip():
+        before.pop()
+    while after and not after[0].strip():
+        after.pop(0)
+    if before and after:
+        newline = "\r\n" if before[-1].endswith("\r\n") else "\n"
+        before.append(newline)
+    return "".join(before + after)
+
+
+def in_git_repo(root: Path) -> bool:
+    """Check whether the project is (inside) a git repository."""
+    try:
+        result = subprocess.run(  # noqa: S603
+            ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:  # git is not installed
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "true"
 
 
 def tracked_by_git(root: Path, files: list[str]) -> set[str]:
@@ -285,6 +346,110 @@ def update_manifest(root: Path, manifest: dict) -> None:
     save_manifest(root, manifest)
 
 
+def ask_to_remove_note(file: str, body: str, untouched: bool, yes: bool = False) -> bool | None:
+    """
+    Ask whether to remove the note about the example files from a file (default: no).
+
+    An untouched note is removed directly with `yes`. An edited note is shown before asking; with `yes`, it is kept.
+
+    :return: whether to remove the note; None if it is kept until an interactive run (edited note with `yes`)
+    """
+    if untouched:
+        return yes or confirm(f"Remove the note about the example files from {file}?")
+    if yes:
+        print(
+            f"{YELLOW}The note about the example files in {file} was edited, so it stays. "
+            f"Run `scilaunch clean` without --yes to review it.{RESET}"
+        )
+        return None
+    print(f"The note about the example files in {file} was edited:")
+    for line in body.strip("\r\n").splitlines():
+        print(f"    {line}")
+    return confirm("Remove it anyway?")
+
+
+def clean_note(root: Path, note: dict, yes: bool = False) -> bool:
+    """
+    Offer to remove a note about the example files (e.g., in README.md), which lies between marker lines.
+
+    Nothing is changed if the markers are broken (e.g., one is missing). See `ask_to_remove_note` for the questions.
+
+    :return: whether to keep the entry of the note in the project file (to ask again in a later run)
+    """
+    file = note.get("file", "")
+    if not is_safe_entry(root, file):
+        print(skip_message(file))
+        return True
+    path = root / file
+    try:
+        # Bytes keep line endings (CRLF) and a BOM as they are
+        text = path.read_bytes().decode("utf-8") if path.exists() else ""
+    except (OSError, UnicodeDecodeError):
+        print(f"{YELLOW}Could not read {file} (as UTF-8 text), so the note about the example files stays.{RESET}")
+        return True
+    if not NOTE_OPEN.search(text) and not NOTE_CLOSE.search(text):
+        return False  # removed by the user (with its markers, or the whole file)
+    found = find_note(text)
+    if found is None:
+        print(
+            f"{YELLOW}The markers of the note about the example files in {file} are incomplete or repeated "
+            f"(<!-- scilaunch:examples --> ... <!-- /scilaunch:examples -->), so it stays. "
+            f"Remove the note by hand.{RESET}"
+        )
+        return True
+    start, end, body = found
+    remove = ask_to_remove_note(file, body, untouched=note_hash(body) == note.get("sha256"), yes=yes)
+    if remove is None:
+        return True
+    if remove:
+        (root / file).write_bytes(cut_note(text, start, end).encode("utf-8"))
+        print(f"{GREEN}Removed the note about the example files from {file}.{RESET}")
+        if in_git_repo(root):
+            print(f"Commit the change to {file} when you are ready.")
+    else:
+        print(f"Kept {file} as it is.")
+    return False
+
+
+def clean_notes(root: Path, manifest: dict, yes: bool = False) -> None:
+    """
+    Offer to remove the notes about the example files once none are left.
+
+    For projects from older templates (without notes in the project file), print a hint to remove the note by hand.
+    """
+    if "notes" not in manifest:
+        readme = root / "README.md"
+        if (
+            is_safe_entry(root, "README.md")
+            and readme.is_file()
+            and "scilaunch clean" in readme.read_text(encoding="utf-8", errors="ignore")
+        ):
+            print(f"{YELLOW}You can now remove the note about the example files from README.md by hand.{RESET}")
+        return
+    kept = [note for note in manifest["notes"] if clean_note(root, note, yes=yes)]
+    if kept != manifest["notes"]:
+        manifest.pop("notes")
+        if kept:
+            manifest["notes"] = kept
+        save_manifest(root, manifest)
+
+
+def nothing_left(root: Path, manifest: dict, skipped: int, list_only: bool = False, yes: bool = False) -> None:
+    """Report that no example files are left, untag the ones deleted by hand, and offer to remove the notes."""
+    if skipped:
+        print(f"{GREEN}No example files left to delete in '{root.name}' (skipped entries: {skipped}).{RESET}")
+    else:
+        print(f"{GREEN}No example files left in '{root.name}'.{RESET}")
+    if list_only:
+        return
+    if "examples" in manifest:
+        update_manifest(root, manifest)  # untag example files that were deleted by hand
+        if "examples" not in manifest:
+            clean_notes(root, manifest, yes=yes)
+    elif "notes" in manifest:
+        clean_notes(root, manifest, yes=yes)
+
+
 def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = False) -> int:
     """
     Review and delete the example files of a project in stages.
@@ -307,7 +472,7 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
     existing = sorted(file for file in all_examples if file not in unsafe and (root / file).is_file())
     stages = [s for s in manifest.get("examples", []) if any(f in existing for f in s.get("files", {}))]
     if not stages:
-        print(f"{GREEN}No example files left in '{root.name}'.{RESET}")
+        nothing_left(root, manifest, skipped=len(unsafe), list_only=list_only, yes=yes)
         return 0
 
     tracked = tracked_by_git(root, existing)
@@ -329,6 +494,8 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
     if not list_only:
         update_manifest(root, manifest)
         print(f"\n{GREEN}Done. Updated {MANIFEST_NAME}.{RESET}")
+        if "examples" not in manifest:
+            clean_notes(root, manifest, yes=yes)
     return 0
 
 

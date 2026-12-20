@@ -517,10 +517,13 @@ def test_update_local_template_without_git(tmp_path, capsys, monkeypatch):
     assert "Using local version" in out
 
 
-def test_create(temp_project_dir, capfd, monkeypatch):
+def test_create(temp_project_dir, tmp_path_factory, capfd, monkeypatch):
     """Test create()."""
     out_dir, test_project_name = temp_project_dir
-    monkeypatch.setenv("PWD", str(out_dir))  # the calling shell's working directory (used for the `cd` hint)
+    # The `cd` hint is relative to the working directory of scilaunch, which create() passes to the template hook.
+    # PWD points elsewhere, as when scilaunch is started from another program with a different working directory.
+    monkeypatch.chdir(out_dir)
+    monkeypatch.setenv("PWD", str(tmp_path_factory.mktemp("unrelated")))
 
     project.create(
         out_dir=out_dir,

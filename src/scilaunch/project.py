@@ -445,7 +445,10 @@ def create(
 
     # Run cookiecutter on the template
     print("\033[4m\033[34m\nProvide information about your research project:\n\033[0m")
-    # The template's post-generation hook ends with the next steps (starting with a `cd` into the project folder)
+    # The template's post-generation hook ends with the next steps (starting with a `cd` into the project folder).
+    # It runs inside the new project folder, so it gets the caller's folder for the `cd` hint (the environment
+    # variable PWD is stale if scilaunch was started from another program with a different working directory).
+    kwargs["extra_context"] = {"_caller_dir": str(Path.cwd()), **(kwargs.get("extra_context") or {})}
     cookiecutter(template=str(template), overwrite_if_exists=False, output_dir=str(out_dir), **kwargs)
 
 

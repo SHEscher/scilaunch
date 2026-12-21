@@ -14,12 +14,13 @@ from scilaunch.clean import clean_main
 from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
 from scilaunch.readme import readme_main
+from scilaunch.settings import config_main
 from scilaunch.todo import todo_main
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 # Subcommands (a parent directory with one of these names must be given as, e.g., './clean' or via -o)
-SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main, "add": add_main}
+SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main, "config": config_main, "add": add_main}
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -89,6 +90,10 @@ def main():
 
         scilaunch readme [PROJECT_DIR]
 
+    To show or change your default values for new projects (e.g., after a typo), stored in `~/.cookiecutterrc`, run:
+
+        scilaunch config [--list | --path] [KEY VALUE]
+
     To add an author to a project (CITATION.cff, pyproject.toml, README.md), run:
 
         scilaunch add author [PROJECT_DIR]
@@ -96,7 +101,7 @@ def main():
     To create a project in a parent directory named like a command (e.g., 'clean'), run `scilaunch ./clean` or
     `scilaunch -o clean`.
     """
-    # Subcommands: scilaunch clean, todo, readme, add
+    # Subcommands: scilaunch clean, todo, readme, config, add
     if len(sys.argv) > 1 and sys.argv[1] in SUBCOMMANDS:
         return run_command(SUBCOMMANDS[sys.argv[1]], sys.argv[2:])
 
@@ -108,6 +113,7 @@ def main():
             "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
             "       %(prog)s todo [-h] [PROJECT_DIR]\n"
             "       %(prog)s readme [-h] [PROJECT_DIR]\n"
+            "       %(prog)s config [-h] [-l | -p] [KEY VALUE]\n"
             "       %(prog)s add author [-h] [PROJECT_DIR]"
         ),
         # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
@@ -120,6 +126,8 @@ def main():
             "              (see: scilaunch todo --help)\n"
             "  readme      List the README sections of a project that still need text\n"
             "              (see: scilaunch readme --help)\n"
+            "  config      Show or change your defaults for new projects in ~/.cookiecutterrc\n"
+            "              (see: scilaunch config --help)\n"
             "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README.md)\n"
             "              (see: scilaunch add author --help)"
         ),

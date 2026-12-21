@@ -131,7 +131,8 @@ def check_booleans_in_cookiecutterrc(default_context: dict, template: dict) -> l
         if val is None:
             msg = (
                 f"Invalid value for '{key}' in '{COOKIECUTTERRC}': {default_context[key]!r}.\n"
-                f"Set it to true or false under 'default_context', or remove the line to use the template's default."
+                f"Set it to true or false under 'default_context' (e.g., with `scilaunch config {key} true`), "
+                f"or remove the line to use the template's default."
             )
             raise ScilaunchError(msg)
         if not isinstance(default_context[key], bool):
@@ -154,7 +155,8 @@ def check_choices_in_cookiecutterrc(default_context: dict, template: dict) -> No
         if isinstance(choices, list) and key in default_context and default_context[key] not in choices:
             msg = (
                 f"Invalid value for '{key}' in '{COOKIECUTTERRC}': {default_context[key]!r}.\n"
-                f"Choose one of: {', '.join(choices)} (or remove the line to use the template's default)."
+                f"Choose one of: {', '.join(choices)} (e.g., with `scilaunch config {key} {choices[0]}`), "
+                f"or remove the line to use the template's default."
             )
             raise ScilaunchError(msg)
 
@@ -283,8 +285,8 @@ def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
         print(f"\033[32m\nCreated {COOKIECUTTERRC}\n\033[0m")
         print(text)
         print(
-            f"\033[33m\nIf you want to revise your defaults settings at a later stage, "
-            f"just edit the file: {COOKIECUTTERRC}.\n\033[0m"
+            f"\033[33m\nTo change your defaults later, run `scilaunch config` "
+            f"(or edit the file: {COOKIECUTTERRC}).\n\033[0m"
         )
 
     else:

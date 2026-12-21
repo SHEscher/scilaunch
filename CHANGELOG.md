@@ -6,11 +6,13 @@
   (before, declining every stage still changed the file)
 * `scilaunch todo` also works in a project folder without a `.scilaunch` file, like `scilaunch readme`
   (e.g., in a clone, since new projects keep `.scilaunch` out of git)
+* add `scilaunch config` to show and change the defaults for new projects in `~/.cookiecutterrc`
+  (e.g., after a typo): `--list` shows them, `--path` prints the path of the file, `KEY VALUE` sets one, and without arguments it goes through all of them
 * add `scilaunch add author` to add an author to a project: to `CITATION.cff` (with ORCID iD and affiliation),
   to `authors` (and, if wanted, `maintainers`) in `pyproject.toml`, and to the `Author(s):` line in `README.md`
   (new dependency: `tomlkit`, which keeps the comments in `pyproject.toml`)
-* `add` is a command now: to create a project in a parent folder named `add`,
-  run `scilaunch ./add` (or `scilaunch -o add`)
+* `config` and `add` are commands now: to create a project in a parent folder with one of these names,
+  run, e.g., `scilaunch ./config` (or `scilaunch -o config`)
 
 ## 0.4.1
 

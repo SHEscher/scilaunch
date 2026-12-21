@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+* keep the line endings of `~/.cookiecutterrc` when rewriting it (on Windows, a file with LF line endings
+  was rewritten with CRLF)
+
 ## 0.4.0
 
 * make it possible to continue when no template fetch is possible

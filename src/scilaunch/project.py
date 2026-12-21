@@ -193,16 +193,20 @@ def migrate_cookiecutterrc(default_context: dict) -> list[str]:
     return [change]
 
 
-def _write_atomically(path: Path, text: str) -> None:
+def _write_atomically(path: Path, text: str, newline: str = "\n") -> None:
     """
     Write a text file atomically (as UTF-8): first to a temporary file in the same folder, which then replaces it.
 
     If the path is a symlink (e.g., into a dotfiles repository), its target is replaced, so the link stays.
+
+    :param path: File to write.
+    :param text: Text to write (with LF line breaks).
+    :param newline: Line ending in the file (LF or CRLF), the same on all platforms (no translation on Windows).
     """
     target = path.resolve()
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as f:
             f.write(text)
         if target.exists():
             shutil.copymode(target, tmp)  # mkstemp creates files readable for the owner only
@@ -226,6 +230,7 @@ def update_cookiecutterrc() -> None:
 
     The file is only written if something changed: atomically, and after saving the original file
     next to it (once, see `BACKUP_SUFFIX`), since rewriting drops comments in the file.
+    It keeps the line endings of the original file (e.g., for a file in a dotfiles repository shared across systems).
 
     :raises ScilaunchError: If the file cannot be read or contains invalid values.
     """
@@ -240,7 +245,8 @@ def update_cookiecutterrc() -> None:
         return
 
     backup = _backup_cookiecutterrc(original)
-    _write_atomically(COOKIECUTTERRC, yaml.dump(config, sort_keys=False, indent=4, allow_unicode=True))
+    newline = "\r\n" if b"\r\n" in original else "\n"
+    _write_atomically(COOKIECUTTERRC, yaml.dump(config, sort_keys=False, indent=4, allow_unicode=True), newline)
     print(f"\033[33m\nUpdated {COOKIECUTTERRC}: {'; '.join(changes)}. Your original file: {backup}\033[0m")
 
 

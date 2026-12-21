@@ -215,6 +215,16 @@ def test_update_cookiecutterrc_not_utf8():
         project.update_cookiecutterrc()
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_update_cookiecutterrc_keeps_line_endings(newline):
+    """Test that a rewritten `.cookiecutterrc` keeps the line endings of the original file (on all platforms)."""
+    write_rc(f"default_context:{newline}    full_name: Jane Doe{newline}    create_conda_env: true{newline}")
+    project.update_cookiecutterrc()
+    updated = project.COOKIECUTTERRC.read_bytes()
+    assert b"package_manager: conda" in updated  # rewritten
+    assert updated.count(newline.encode()) == updated.count(b"\n")  # every line break has the original ending
+
+
 def test_update_cookiecutterrc_rewrites_once(capsys):
     """Test that update_cookiecutterrc() migrates, keeps umlauts and the key order, and backs up the original once."""
     content = (

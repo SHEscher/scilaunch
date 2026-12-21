@@ -73,6 +73,15 @@ def test_todo_without_project_file(tmp_path, capsys):
     assert "No '.scilaunch' file found" in capsys.readouterr().out
 
 
+def test_todo_in_clone_without_project_file(project, capsys):
+    """Test that `scilaunch todo` works in a project folder with a README.md but no .scilaunch (e.g., a clone)."""
+    (project / clean.MANIFEST_NAME).unlink()
+    (project / "README.md").write_text("# Project\n", encoding="utf-8")
+    assert todo.todo(project) == 0
+    assert "    pyproject.toml:3           change to actual keywords\n" in capsys.readouterr().out
+    assert todo.todo(project / "code") == 1  # without .scilaunch, only from the project folder itself
+
+
 def test_find_todos_skips_data_env_binary_and_symlinks(project, tmp_path_factory):
     """Test that data/, hidden folders, binary files, and symlinks are not searched (without git)."""
     marker = "# TODO(scilaunch): should not be listed\n"

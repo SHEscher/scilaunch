@@ -17,18 +17,20 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from scilaunch.clean import (
     BLUE,
     GREEN,
-    MANIFEST_NAME,
     MAX_SOURCE_SIZE,
-    RED,
     RESET,
-    find_project_root,
+    find_project_dir,
     iter_project_files,
+    no_project_message,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -96,12 +98,12 @@ def todo(project_dir: str | Path = ".") -> int:
     """
     List the open `TODO(scilaunch)` markers of a project.
 
-    :param project_dir: Project directory (or any directory within it).
+    :param project_dir: Project directory (or any directory within it, if the project has a .scilaunch file).
     :return: exit code
     """
-    root = find_project_root(project_dir)
+    root = find_project_dir(project_dir)
     if root is None:
-        print(f"{RED}No '{MANIFEST_NAME}' file found in '{Path(project_dir).resolve()}' or its parents.{RESET}")
+        print(no_project_message(project_dir, "todo"))
         return 1
 
     todos = find_todos(root)

@@ -29,14 +29,13 @@ from pathlib import Path, PurePosixPath
 from scilaunch.clean import (
     BLUE,
     GREEN,
-    MANIFEST_NAME,
     MAX_SOURCE_SIZE,
     NOTE_CLOSE,
     NOTE_OPEN,
-    RED,
     RESET,
     SKIP_TOP_DIRS,
-    find_project_root,
+    find_project_dir,
+    no_project_message,
 )
 from scilaunch.todo import project_files
 
@@ -157,14 +156,6 @@ def print_markers(title: str, entries: list[tuple[str, str]]) -> None:
         print(f"    {location:<{width}}  {description}")
 
 
-def find_readme_root(project_dir: str | Path) -> Path | None:
-    """Return the project root: the folder with the .scilaunch file, or else the given folder if it has a README."""
-    root = find_project_root(project_dir)
-    if root is None and (Path(project_dir) / README_NAME).is_file():
-        root = Path(project_dir).resolve()
-    return root
-
-
 def readme(project_dir: str | Path = ".") -> int:
     """
     List the README sections of a project that still need text, and the hints for the authors that are left.
@@ -172,12 +163,9 @@ def readme(project_dir: str | Path = ".") -> int:
     :param project_dir: Project directory (or any directory within it, if the project has a .scilaunch file).
     :return: exit code
     """
-    root = find_readme_root(project_dir)
+    root = find_project_dir(project_dir)
     if root is None:
-        print(
-            f"{RED}No '{MANIFEST_NAME}' file found in '{Path(project_dir).resolve()}' or its parents, "
-            f"and no {README_NAME} in it. Run `scilaunch readme` in the project folder.{RESET}"
-        )
+        print(no_project_message(project_dir, "readme"))
         return 1
 
     markers = find_markers(root)

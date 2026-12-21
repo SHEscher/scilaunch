@@ -4,6 +4,8 @@
 
 * `scilaunch clean` only rewrites `.scilaunch` when its content changed, and keeps the order of its tables
   (before, declining every stage still changed the file)
+* `scilaunch todo` also works in a project folder without a `.scilaunch` file, like `scilaunch readme`
+  (e.g., in a clone, since new projects keep `.scilaunch` out of git)
 
 ## 0.4.1
 

@@ -2,6 +2,7 @@
 Review and delete the example files of a research project created with `scilaunch`.
 
 The project template tags its example files in the project file `.scilaunch` (with their SHA-256 hash at creation).
+New projects keep this file out of git, since the example files are not committed either.
 `scilaunch clean` walks through them in stages (e.g., example data, then literature, then code):
 example files that are untouched are deleted after one confirmation per stage.
 Example files that the user might have adopted are asked for one by one (default: keep), that is, files that
@@ -70,13 +71,34 @@ def find_project_root(start: str | Path) -> Path | None:
     return None
 
 
+def find_project_dir(project_dir: str | Path) -> Path | None:
+    """
+    Return the project folder (or None).
+
+    That is the first folder from `project_dir` upwards that contains a `.scilaunch` file,
+    or else `project_dir` itself if it has a README.md (e.g., a clone: git does not track `.scilaunch`).
+    """
+    root = find_project_root(project_dir)
+    if root is None and (Path(project_dir) / "README.md").is_file():
+        root = Path(project_dir).resolve()
+    return root
+
+
+def no_project_message(project_dir: str | Path, command: str) -> str:
+    """Return the message for a `project_dir` without a project folder (see `find_project_dir`)."""
+    return (
+        f"{RED}No '{MANIFEST_NAME}' file found in '{Path(project_dir).resolve()}' or its parents, "
+        f"and no README.md in it. Run `scilaunch {command}` in the project folder.{RESET}"
+    )
+
+
 def load_manifest(root: Path) -> dict:
     """Load the `.scilaunch` project file (raises ScilaunchError if it is no valid TOML)."""
     try:
         with (root / MANIFEST_NAME).open("rb") as f:
             return tomllib.load(f)
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        msg = f"'{root / MANIFEST_NAME}' is not valid TOML: {e}\nFix the file (e.g., restore it with git)."
+        msg = f"'{root / MANIFEST_NAME}' is not valid TOML: {e}\nFix the file (or restore it with git, if tracked)."
         raise ScilaunchError(msg) from e
 
 
@@ -106,9 +128,9 @@ def is_safe_entry(root: Path, entry: str) -> bool:
     """
     Check whether a path from the project file may be acted on.
 
-    `.scilaunch` travels with clones and is untrusted: an entry must be a relative path without '..' that stays
-    inside the project, and no component from the root down to the entry itself may be a symlink
-    (e.g., `data/` linked to a real dataset).
+    `.scilaunch` can come with a copy or clone of the project and is untrusted: an entry must be a relative path
+    without '..' that stays inside the project, and no component from the root down to the entry itself may be
+    a symlink (e.g., `data/` linked to a real dataset).
     """
     if not isinstance(entry, str) or "\0" in entry:
         return False

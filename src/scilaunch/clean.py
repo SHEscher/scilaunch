@@ -24,10 +24,14 @@ import shutil
 import subprocess
 import tomllib
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 import tomli_w
 
 from scilaunch.errors import ScilaunchError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -183,9 +187,13 @@ def tracked_by_git(root: Path, files: list[str]) -> set[str]:
     return {file for file in result.stdout.split("\0") if file}
 
 
-def load_sources(root: Path, exclude: set[str]) -> dict[str, str]:
-    """Return the text of the project's source files (code, notebooks, configs), except the excluded files."""
-    sources = {}
+def iter_project_files(root: Path) -> Iterator[tuple[str, Path]]:
+    """
+    Yield the files of the project as (path relative to the root, path).
+
+    Hidden folders (e.g., .git, .venv, .pixi), environment and build folders, and data/ at the root are skipped.
+    Symlinked folders are not followed.
+    """
     for dirpath, dirnames, filenames in os.walk(root):
         at_root = Path(dirpath) == root
         dirnames[:] = [
@@ -198,14 +206,18 @@ def load_sources(root: Path, exclude: set[str]) -> dict[str, str]:
         ]
         for name in filenames:
             path = Path(dirpath) / name
-            rel_path = path.relative_to(root).as_posix()
-            if (
-                path.suffix.lower() in SOURCE_SUFFIXES
-                and rel_path not in exclude
-                and path.stat().st_size <= MAX_SOURCE_SIZE
-            ):
-                sources[rel_path] = path.read_text(encoding="utf-8", errors="ignore")
-    return sources
+            yield path.relative_to(root).as_posix(), path
+
+
+def load_sources(root: Path, exclude: set[str]) -> dict[str, str]:
+    """Return the text of the project's source files (code, notebooks, configs), except the excluded files."""
+    return {
+        rel_path: path.read_text(encoding="utf-8", errors="ignore")
+        for rel_path, path in iter_project_files(root)
+        if path.suffix.lower() in SOURCE_SUFFIXES
+        and rel_path not in exclude
+        and path.stat().st_size <= MAX_SOURCE_SIZE
+    }
 
 
 def reference_pattern(file: str) -> re.Pattern:

@@ -38,16 +38,19 @@ A more comprehensive contribution guide will be added in the future, in case the
 - [ ] extend `docs/`
   - [ ] add brief information & recommendations to docs for all options to choose from
   - [ ] create tutorial videos
-- [x] let user choose the package manager (order of recommendation for comprehensive template (multiple languages pixi > conda; python-only: uv > pip)
 - [ ] allow passing other `cookiecutter` templates
-- [x] optional: implement `scilaunch example --remove` or so to remove example files (`scilaunch clean`)
 - [ ] add files in `/.github/ISSUE_TEMPLATE/`
 - [ ] add an `AGENTS.md` to new projects with `scilaunch` hints
   (`CLAUDE.md` could import it with `@AGENTS.md` instead of a symlink).
   For now, the READMEs of the project cover this.
 - [ ] consider providing agent skills for research projects
+- [ ] `scilaunch config`: respect `COOKIECUTTER_CONFIG`, which `cookiecutter` reads instead of `~/.cookiecutterrc`
+  if it is set (`scilaunch` always uses `~/.cookiecutterrc`, as before `scilaunch config` existed)
+- [ ] `scilaunch add author`: handle names with commas (e.g., "Doe, Jane") in the `Author(s):` line of the project
+  README (the check for an author who is already listed splits the line at commas)
 - [ ] *midterm ideas*: `scilaunch` methods after a project is initialized, e.g.:
-  - [ ]  project specific `.scilaunch` file to save project settings (started: it tags the example files)
-  - [ ] `scilaunch add` e.g. LICENSE (runs only LICENSE template)
+  - [ ]  project specific `.scilaunch` file to save project settings (started: it tags the example files;
+    next: record the answers and the template version of a project; note that git ignores the file)
+  - [ ] `scilaunch add license` (runs only the LICENSE template; `scilaunch add author` exists)
   - [ ] `scilaunch docs` create docs website
   - [ ] ...

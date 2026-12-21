@@ -53,5 +53,7 @@ echo "${badge_url}"
 sed -i '' "s|https://img.shields.io/badge/last_update-.*-$color|${badge_url}|g" README.md
 # If it is not present then this has no effect
 
-# Commit the changes
-git commit README.md -m "Update 'last-update' badge in README.md"
+# Commit the changes (unless the badge is unchanged, e.g., on the same day as the last commit)
+if ! git diff --quiet -- README.md; then
+    git commit README.md -m "Update 'last-update' badge in README.md"
+fi

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cookiecutter.exceptions import CookiecutterException, FailedHookException
 
+from scilaunch.add import add_main
 from scilaunch.clean import clean_main
 from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
@@ -18,7 +19,7 @@ from scilaunch.todo import todo_main
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 # Subcommands (a parent directory with one of these names must be given as, e.g., './clean' or via -o)
-SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main}
+SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main, "add": add_main}
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -88,10 +89,14 @@ def main():
 
         scilaunch readme [PROJECT_DIR]
 
+    To add an author to a project (CITATION.cff, pyproject.toml, README.md), run:
+
+        scilaunch add author [PROJECT_DIR]
+
     To create a project in a parent directory named like a command (e.g., 'clean'), run `scilaunch ./clean` or
     `scilaunch -o clean`.
     """
-    # Subcommands: scilaunch clean, scilaunch todo, scilaunch readme
+    # Subcommands: scilaunch clean, todo, readme, add
     if len(sys.argv) > 1 and sys.argv[1] in SUBCOMMANDS:
         return run_command(SUBCOMMANDS[sys.argv[1]], sys.argv[2:])
 
@@ -102,7 +107,8 @@ def main():
             "%(prog)s [-h] [-o OUT_DIR] [--no-template-check] [-v] [-V] [PARENT_DIR]\n"
             "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
             "       %(prog)s todo [-h] [PROJECT_DIR]\n"
-            "       %(prog)s readme [-h] [PROJECT_DIR]"
+            "       %(prog)s readme [-h] [PROJECT_DIR]\n"
+            "       %(prog)s add author [-h] [PROJECT_DIR]"
         ),
         # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
         description=(
@@ -113,7 +119,9 @@ def main():
             "  todo        List the open TODOs that the template left in a project\n"
             "              (see: scilaunch todo --help)\n"
             "  readme      List the README sections of a project that still need text\n"
-            "              (see: scilaunch readme --help)"
+            "              (see: scilaunch readme --help)\n"
+            "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README.md)\n"
+            "              (see: scilaunch add author --help)"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

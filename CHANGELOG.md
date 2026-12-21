@@ -6,6 +6,11 @@
   (before, declining every stage still changed the file)
 * `scilaunch todo` also works in a project folder without a `.scilaunch` file, like `scilaunch readme`
   (e.g., in a clone, since new projects keep `.scilaunch` out of git)
+* add `scilaunch add author` to add an author to a project: to `CITATION.cff` (with ORCID iD and affiliation),
+  to `authors` (and, if wanted, `maintainers`) in `pyproject.toml`, and to the `Author(s):` line in `README.md`
+  (new dependency: `tomlkit`, which keeps the comments in `pyproject.toml`)
+* `add` is a command now: to create a project in a parent folder named `add`,
+  run `scilaunch ./add` (or `scilaunch -o add`)
 
 ## 0.4.1
 

@@ -47,9 +47,10 @@ MAX = add.Author(given_names="Max", family_names="Mustermann", email="max@exampl
 @pytest.fixture
 def project(tmp_path):
     """Create a project with README.md, pyproject.toml, and CITATION.cff (like the comprehensive template)."""
-    (tmp_path / "README.md").write_text(README, encoding="utf-8")
-    (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
-    (tmp_path / "CITATION.cff").write_text(CITATION, encoding="utf-8")
+    # newline="\n": the files have LF line endings on all platforms (no translation to CRLF on Windows)
+    (tmp_path / "README.md").write_text(README, encoding="utf-8", newline="\n")
+    (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8", newline="\n")
+    (tmp_path / "CITATION.cff").write_text(CITATION, encoding="utf-8", newline="\n")
     return tmp_path
 
 
@@ -149,8 +150,8 @@ def test_add_author_keeps_crlf(project):
 
 def test_add_author_lite_project(tmp_path, monkeypatch):
     """Test a project without pyproject.toml: no maintainer question, CITATION.cff and README.md are updated."""
-    (tmp_path / "README.md").write_text(README, encoding="utf-8")
-    (tmp_path / "CITATION.cff").write_text(CITATION, encoding="utf-8")
+    (tmp_path / "README.md").write_text(README, encoding="utf-8", newline="\n")
+    (tmp_path / "CITATION.cff").write_text(CITATION, encoding="utf-8", newline="\n")
     answers(monkeypatch, "Max", "Mustermann", "", "", "")  # no fifth question about maintainers
     assert add.add_author(tmp_path) == 0
     assert cff_authors(tmp_path)[-1] == {"given-names": "Max", "family-names": "Mustermann"}
@@ -159,8 +160,8 @@ def test_add_author_lite_project(tmp_path, monkeypatch):
 def test_add_author_skips_unusual_files(project, capsys):
     """Test that a CITATION.cff in flow style and a README without Author(s) line stay unchanged."""
     citation = 'cff-version: 1.2.0\ntitle: "P"\nauthors: [{given-names: "Jane", family-names: "Doe"}]\n'
-    (project / "CITATION.cff").write_text(citation, encoding="utf-8")
-    (project / "README.md").write_text("# Project\n", encoding="utf-8")
+    (project / "CITATION.cff").write_text(citation, encoding="utf-8", newline="\n")
+    (project / "README.md").write_text("# Project\n", encoding="utf-8", newline="\n")
     assert add.add_author(project, author=MAX) == 0
     out = capsys.readouterr().out
     assert "skipped: unusual format, add by hand" in out
@@ -174,7 +175,7 @@ def test_add_author_skips_unusual_files(project, capsys):
 def test_add_author_cff_with_unindented_list(project):
     """Test a CITATION.cff whose list items are not indented, followed by another key."""
     citation = 'cff-version: 1.2.0\nauthors:\n- given-names: "Jane"\n  family-names: "Doe"\ntitle: "P"\n'
-    (project / "CITATION.cff").write_text(citation, encoding="utf-8")
+    (project / "CITATION.cff").write_text(citation, encoding="utf-8", newline="\n")
     assert add.add_author(project, author=MAX) == 0
     text = (project / "CITATION.cff").read_text(encoding="utf-8")
     assert '- given-names: "Max"\n  family-names: "Mustermann"\n  email: "max@example.org"\ntitle: "P"\n' in text
@@ -183,7 +184,7 @@ def test_add_author_cff_with_unindented_list(project):
 def test_add_author_to_array_of_tables(project):
     """Test that authors given as [[project.authors]] tables get a new table (with the blank line kept)."""
     pyproject = '[project]\nname = "p"\n\n[[project.authors]]\nname = "Jane Doe"\n\n[tool.x]\na = 1\n'
-    (project / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    (project / "pyproject.toml").write_text(pyproject, encoding="utf-8", newline="\n")
     assert add.add_author(project, author=MAX) == 0
     text = (project / "pyproject.toml").read_text(encoding="utf-8")
     assert '[[project.authors]]\nname = "Max Mustermann"\nemail = "max@example.org"\n\n[tool.x]' in text
@@ -205,7 +206,7 @@ def test_add_author_to_array_of_tables_at_the_end(project, newline):
 def test_add_author_skips_dynamic_and_missing_maintainers(project, capsys):
     """Test that dynamic authors are not set statically, and a missing maintainers list is not created."""
     pyproject = '[project]\nname = "p"\nversion = "0.1.0"\ndynamic = ["authors"]\n'
-    (project / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    (project / "pyproject.toml").write_text(pyproject, encoding="utf-8", newline="\n")
     assert add.add_author(project, author=MAX) == 0  # CITATION.cff and README.md are updated
     out = capsys.readouterr().out
     assert "authors skipped (listed in 'dynamic'" in out
@@ -216,7 +217,7 @@ def test_add_author_skips_dynamic_and_missing_maintainers(project, capsys):
 def test_add_author_with_invalid_maintainers(project, capsys):
     """Test that a maintainers value that is no list does not keep the author out of authors."""
     pyproject = '[project]\nname = "p"\nauthors = [{ name = "Jane Doe" }]\nmaintainers = "Jane Doe"\n'
-    (project / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    (project / "pyproject.toml").write_text(pyproject, encoding="utf-8", newline="\n")
     assert add.add_author(project, author=MAX) == 0
     assert "maintainers skipped (no list)" in capsys.readouterr().out
     table = project_table(project)
@@ -235,7 +236,7 @@ def test_add_author_skips_files_that_are_no_utf8(project, capsys):
 
 def test_add_author_fails_where_nothing_can_be_added(tmp_path, capsys):
     """Test the exit code in a folder whose README.md has no Author(s) line (e.g., a subfolder of a clone)."""
-    (tmp_path / "README.md").write_text("# Code\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Code\n", encoding="utf-8", newline="\n")
     assert add.add_author(tmp_path, author=MAX) == 1
     assert "was not added. Run `scilaunch add author` in the project folder" in capsys.readouterr().out
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+
+* `scilaunch clean` only rewrites `.scilaunch` when its content changed, and keeps the order of its tables
+  (before, declining every stage still changed the file)
+
 ## 0.4.1
 
 * keep the line endings of `~/.cookiecutterrc` when rewriting it (on Windows, a file with LF line endings

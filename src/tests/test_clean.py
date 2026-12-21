@@ -297,6 +297,27 @@ def test_clean_no_removes_no_dirs(project, monkeypatch):
     assert all((project / file).exists() for file in [*DATA_FILES, *CODE_FILES])
 
 
+def test_clean_no_leaves_manifest_unchanged(project_with_note, monkeypatch, capsys):
+    """Test that answering 'no' everywhere leaves .scilaunch as it is (incl. comments, formatting and order)."""
+    manifest_file = project_with_note / clean.MANIFEST_NAME
+    manifest_file.write_text("# my own comment\n" + manifest_file.read_text())
+    before = manifest_file.read_bytes()
+    answers(monkeypatch, "n", "n")
+    assert clean.clean(project_with_note) == 0
+    assert manifest_file.read_bytes() == before
+    assert "Updated" not in capsys.readouterr().out
+
+
+def test_clean_keeps_table_order(project_with_note, monkeypatch, capsys):
+    """Test that updating .scilaunch keeps [[examples]] above [[notes]]."""
+    answers(monkeypatch, "y", "n")  # stage 1: delete; stage 2: keep
+    assert clean.clean(project_with_note) == 0
+    assert f"Updated {clean.MANIFEST_NAME}" in capsys.readouterr().out
+    text = (project_with_note / clean.MANIFEST_NAME).read_text()
+    assert text.index("\n[[examples]]") < text.index("\n[[notes]]")  # table lines, not the header comments
+    assert [stage["stage"] for stage in clean.load_manifest(project_with_note)["examples"]] == ["Example code"]
+
+
 @pytest.mark.parametrize("linked", ["data", "data/sub-01"])
 def test_clean_yes_skips_examples_behind_symlinks(project, tmp_path_factory, capsys, linked):
     """Test that --yes never deletes example files reached through a symlinked folder (e.g., a real dataset)."""

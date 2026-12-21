@@ -80,11 +80,26 @@ def load_manifest(root: Path) -> dict:
         raise ScilaunchError(msg) from e
 
 
-def save_manifest(root: Path, manifest: dict) -> None:
-    """Save the `.scilaunch` project file (with header comments for the tables it contains)."""
+def save_manifest(root: Path, manifest: dict) -> bool:
+    """
+    Save the `.scilaunch` project file (with header comments for the tables it contains).
+
+    The file is only written if its content changed, since writing it also changes its formatting
+    (e.g., comments and line breaks).
+
+    :return: whether the file was written
+    """
+    path = root / MANIFEST_NAME
+    try:
+        with path.open("rb") as f:
+            if tomllib.load(f) == manifest:
+                return False
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+        pass  # missing or broken file: write it
     header = MANIFEST_HEADER + (EXAMPLES_HEADER if "examples" in manifest else "")
     header += NOTES_HEADER if "notes" in manifest else ""
-    (root / MANIFEST_NAME).write_text(header + "\n" + tomli_w.dumps(manifest), encoding="utf-8")
+    path.write_text(header + "\n" + tomli_w.dumps(manifest), encoding="utf-8")
+    return True
 
 
 def is_safe_entry(root: Path, entry: str) -> bool:
@@ -338,11 +353,13 @@ def clean_stage(root: Path, stage: dict, reasons: dict[str, list[str]], yes: boo
         remove_emptied_dirs(root, stage.get("dirs", []), deleted)
 
 
-def update_manifest(root: Path, manifest: dict) -> None:
+def update_manifest(root: Path, manifest: dict) -> bool:
     """
     Remove entries of example files that do not exist anymore (and empty stages), then save the manifest.
 
-    Unsafe entries (see `is_safe_entry`) are kept unchanged.
+    Unsafe entries (see `is_safe_entry`) are kept unchanged. The order of the tables in the file is kept.
+
+    :return: whether the file was written (i.e., its content changed)
     """
     stages = []
     for stage in manifest.get("examples", []):
@@ -353,10 +370,11 @@ def update_manifest(root: Path, manifest: dict) -> None:
         }
         if stage["files"]:
             stages.append(stage)
-    manifest.pop("examples", None)
     if stages:
-        manifest["examples"] = stages
-    save_manifest(root, manifest)
+        manifest["examples"] = stages  # replacing the value keeps the position of the table
+    else:
+        manifest.pop("examples", None)
+    return save_manifest(root, manifest)
 
 
 def ask_to_remove_note(file: str, body: str, untouched: bool, yes: bool = False) -> bool | None:
@@ -441,9 +459,10 @@ def clean_notes(root: Path, manifest: dict, yes: bool = False) -> None:
         return
     kept = [note for note in manifest["notes"] if clean_note(root, note, yes=yes)]
     if kept != manifest["notes"]:
-        manifest.pop("notes")
         if kept:
             manifest["notes"] = kept
+        else:
+            manifest.pop("notes")
         save_manifest(root, manifest)
 
 
@@ -505,8 +524,8 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
             clean_stage(root, stage, reasons, yes=yes)
 
     if not list_only:
-        update_manifest(root, manifest)
-        print(f"\n{GREEN}Done. Updated {MANIFEST_NAME}.{RESET}")
+        updated = update_manifest(root, manifest)
+        print(f"\n{GREEN}Done." + (f" Updated {MANIFEST_NAME}." if updated else "") + RESET)
         if "examples" not in manifest:
             clean_notes(root, manifest, yes=yes)
     return 0

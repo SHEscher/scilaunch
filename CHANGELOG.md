@@ -20,7 +20,7 @@
 * add `TEMPLATE_API`: the template stops with an update hint if the installed `scilaunch` is too old for it
 * drop the dependencies `GitPython` and `python-box`; the template update check works without git, compares with
   the clone's upstream branch, and only fast-forwards a clone without local commits or changes
-* require Python 3.11 or newer; drop the dependency `tomli`
+* require Python 3.11 or newer and support Python 3.15; drop the dependency `tomli`
 * move the development and docs tools to dependency groups (`uv sync`); remove the `requirements*.txt` files
 * run CI with `uv` instead of `tox`
 * minor clean-ups

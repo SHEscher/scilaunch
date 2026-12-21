@@ -559,11 +559,11 @@ def test_create(temp_project_dir, tmp_path_factory, capfd, monkeypatch):
     # `scilaunch clean` removes the note about the example files from README.md (the template hook and scilaunch
     # hash the note the same way), and the hook removed junk files copied from the template
     project_dir = out_dir / test_project_name
-    assert "scilaunch clean" in (project_dir / "README.md").read_text()
+    assert "<!-- scilaunch:examples -->" in (project_dir / "README.md").read_text()
     assert not list(project_dir.rglob(".DS_Store"))
     assert not list(project_dir.rglob("__pycache__"))
     assert clean.clean(project_dir, yes=True) == 0
-    assert "scilaunch clean" not in (project_dir / "README.md").read_text()
+    assert "scilaunch:examples" not in (project_dir / "README.md").read_text()
     assert "\n\n\n" not in (project_dir / "README.md").read_text()
     manifest = clean.load_manifest(project_dir)
     assert "examples" not in manifest

@@ -48,11 +48,11 @@ A tiny program for you that lays the foundation for great discoveries.
     └── 📂 results
         └── 📁 datavisualization
     ```
-2. `scilaunch` prepares your research code as `Python` package ready for `import`
+2. `scilaunch` prepares your research code, e.g., as a `Python` package ready for `import`
 
 3. `scilaunch` sets up a project environment with the package manager of your choice (`pixi`, `uv`, `conda`, or `pip`), including the notebook tool of your choice ([`marimo`](https://marimo.io) or `jupyter`, which gets the environment as kernel)
 
-4. and `scilaunch` can init your `git` repository
+4. and `scilaunch` can init your `git` repository, with a useful configuration for data protection and privacy.
 
 ---
 
@@ -74,13 +74,9 @@ uv tool upgrade scilaunch  # later, to update
 ```
 
 Alternatively, install it with `pip`:
+
 ```shell
 pip install -U scilaunch
-```
-
-To install the latest version from the GitHub repo:
-```shell
-uv tool install git+https://github.com/SHEscher/scilaunch.git
 ```
 
 It is also recommended to have a package manager installed, e.g., [`pixi`](https://pixi.sh) (default; recommended for multi-language projects) or [`uv`](https://docs.astral.sh/uv/) (Python-only projects).
@@ -102,10 +98,15 @@ scilaunch PATH/TO/PARENT/DIR  # or: scilaunch -o PATH/TO/PARENT/DIR
 
 Then, you will be asked to provide some information relevant to your project.
 
-
 When running `scilaunch` the first time, you will set some default values, which will ease your life for upcoming launches of research projects.
 
-You can still change these default values in `~/.cookiecutterrc` at a later stage.
+You can still change these default values (saved in `~/.cookiecutterrc`) at a later stage with:
+
+```shell
+scilaunch config --list               # show the defaults
+scilaunch config                      # change the values
+scilaunch config --path               # print the path of the file
+```
 
 If you have a local clone of the template in `~/.cookiecutters/research-project`,
 `scilaunch` first checks whether it is up to date and offers to update it.
@@ -117,23 +118,17 @@ scilaunch --no-template-check
 
 Run `scilaunch --help` for all options.
 
-### 🧹 Remove example files
+### 📂 Explore your new project
 
 The research project template comes with example data, literature, and code to show how to use the structure.
-They are tagged in the project file `.scilaunch` and are not part of the first `git` commit.
-Once you do not need them anymore, review and delete them step by step (from within your project):
+
+Example files are tagged in the project file `.scilaunch`.
+Once you do not need them anymore, just clean them up with:
 
 ```shell
 scilaunch clean         # asks per stage: example data, literature, code
 scilaunch clean --list  # only list the remaining example files
 ```
-
-Example files that you have modified, use in your own code (e.g., import), or track with `git`
-are never deleted without asking.
-`scilaunch clean` only acts inside the project: it skips entries that go through a symlink
-(e.g., a `data/` folder linked to a real dataset) or lead out of the project,
-and it only removes example folders that it emptied itself.
-Once no example files are left, it offers to remove the note about them from the project's `README.md`.
 
 ### 📝 List open TODOs
 
@@ -146,24 +141,37 @@ scilaunch todo
 
 Once a TODO is done, delete its `TODO(scilaunch)` marker. Your own TODO comments are not listed.
 
-### 📖 Check the READMEs
+### 📖 Helpful project READMEs
 
-The READMEs of the project describe what belongs in each section in an HTML comment,
-which does not show in the rendered README:
+The initial READMEs of the project describe what belongs in each of their sections:
 
 ```markdown
 ## Publications
 
-<!-- scilaunch:placeholder: List publications resulted from this project (including papers, posters, talks, ...) -->
+<!-- scilaunch:placeholder: List publications that resulted from this project (including papers, posters, talks, ...) -->
 ```
 
-Write the text below the comment (the comment can stay).
+Note that these comments are not shown in the rendered README.
+
+Write your text below these comments – comments can then stay or go.
+
 Comments with `scilaunch:hint` hold advice, which you can delete once you no longer need it.
+
 To list the README sections that still need text, and the hints that are left, run (from within your project):
 
 ```shell
 scilaunch readme
 ```
+
+### 👥 Add authors
+
+To add a co-author to your project, run (from within your project):
+
+```shell
+scilaunch add author
+```
+
+It asks for the name and, optionally, the email, ORCID iD, and affiliation.
 
 ---
 

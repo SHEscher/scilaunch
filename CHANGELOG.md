@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.2
+## 0.5.0
 
 * `scilaunch clean` only rewrites `.scilaunch` when its content changed, and keeps the order of its tables
   (before, declining every stage still changed the file)

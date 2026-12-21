@@ -15,6 +15,7 @@
 * add `scilaunch clean` to review and delete the template's example files in stages
   (tagged in the new project file `.scilaunch`); it only acts inside the project, skips symlinked paths,
   and finally offers to remove the note about the example files from `README.md`
+* add `scilaunch todo` to list the open TODOs that the template left in a project (marked with `TODO(scilaunch)`)
 * stop without a traceback if a template hook fails (e.g., when the chosen package manager is missing)
 * end with the next steps (`cd` into the new project folder first; printed by the template)
 * add `TEMPLATE_API`: the template stops with an update hint if the installed `scilaunch` is too old for it

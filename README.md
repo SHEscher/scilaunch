@@ -135,6 +135,17 @@ are never deleted without asking.
 and it only removes example folders that it emptied itself.
 Once no example files are left, it offers to remove the note about them from the project's `README.md`.
 
+### 📝 List open TODOs
+
+The template marks the places in the project files that need your input with `TODO(scilaunch)` comments,
+e.g., the keywords in `pyproject.toml`. To list them (from within your project), run:
+
+```shell
+scilaunch todo
+```
+
+Once a TODO is done, delete its `TODO(scilaunch)` marker. Your own TODO comments are not listed.
+
 ---
 
 ## Cookiecutter templates

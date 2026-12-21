@@ -12,6 +12,12 @@ from cookiecutter.exceptions import CookiecutterException, FailedHookException
 from scilaunch.clean import clean_main
 from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
+from scilaunch.todo import todo_main
+
+# %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
+
+# Subcommands (a parent directory with one of these names must be given as, e.g., './clean' or via -o)
+SUBCOMMANDS = {"clean": clean_main, "todo": todo_main}
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -73,25 +79,33 @@ def main():
 
         scilaunch clean [PROJECT_DIR]
 
-    To create a project in a parent directory named 'clean', run `scilaunch ./clean` or `scilaunch -o clean`.
+    To list the open TODOs that the template left in a project (marked with `TODO(scilaunch)`), run:
+
+        scilaunch todo [PROJECT_DIR]
+
+    To create a project in a parent directory named 'clean' or 'todo', run, e.g., `scilaunch ./clean` or
+    `scilaunch -o clean`.
     """
-    # Subcommand: scilaunch clean (a parent directory named 'clean' must be given as './clean' or via -o)
-    if sys.argv[1:2] == ["clean"]:
-        return run_command(clean_main, sys.argv[2:])
+    # Subcommands: scilaunch clean, scilaunch todo
+    if len(sys.argv) > 1 and sys.argv[1] in SUBCOMMANDS:
+        return run_command(SUBCOMMANDS[sys.argv[1]], sys.argv[2:])
 
     # Parse arguments
     parser = argparse.ArgumentParser(
         prog="scilaunch",
         usage=(
             "%(prog)s [-h] [-o OUT_DIR] [--no-template-check] [-v] [-V] [PARENT_DIR]\n"
-            "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]"
+            "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
+            "       %(prog)s todo [-h] [PROJECT_DIR]"
         ),
         # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
         description=(
             "Create a research project structure, or tidy up an existing one.\n\n"
             "commands:\n"
             "  clean       Review and delete the example files of a project in stages\n"
-            "              (see: scilaunch clean --help)"
+            "              (see: scilaunch clean --help)\n"
+            "  todo        List the open TODOs that the template left in a project\n"
+            "              (see: scilaunch todo --help)"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

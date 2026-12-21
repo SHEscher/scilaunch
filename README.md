@@ -146,6 +146,25 @@ scilaunch todo
 
 Once a TODO is done, delete its `TODO(scilaunch)` marker. Your own TODO comments are not listed.
 
+### 📖 Check the READMEs
+
+The READMEs of the project describe what belongs in each section in an HTML comment,
+which does not show in the rendered README:
+
+```markdown
+## Publications
+
+<!-- scilaunch:placeholder: List publications resulted from this project (including papers, posters, talks, ...) -->
+```
+
+Write the text below the comment (the comment can stay).
+Comments with `scilaunch:hint` hold advice, which you can delete once you no longer need it.
+To list the README sections that still need text, and the hints that are left, run (from within your project):
+
+```shell
+scilaunch readme
+```
+
 ---
 
 ## Cookiecutter templates

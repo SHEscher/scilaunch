@@ -16,6 +16,8 @@
   (tagged in the new project file `.scilaunch`); it only acts inside the project, skips symlinked paths,
   and finally offers to remove the note about the example files from `README.md`
 * add `scilaunch todo` to list the open TODOs that the template left in a project (marked with `TODO(scilaunch)`)
+* add `scilaunch readme` to list the README sections that still need text (marked with `scilaunch:placeholder`
+  comments) and the hints for the authors that are left (`scilaunch:hint`)
 * stop without a traceback if a template hook fails (e.g., when the chosen package manager is missing)
 * end with the next steps (`cd` into the new project folder first; printed by the template)
 * add `TEMPLATE_API`: the template stops with an update hint if the installed `scilaunch` is too old for it

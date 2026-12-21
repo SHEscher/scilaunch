@@ -12,12 +12,13 @@ from cookiecutter.exceptions import CookiecutterException, FailedHookException
 from scilaunch.clean import clean_main
 from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
+from scilaunch.readme import readme_main
 from scilaunch.todo import todo_main
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 # Subcommands (a parent directory with one of these names must be given as, e.g., './clean' or via -o)
-SUBCOMMANDS = {"clean": clean_main, "todo": todo_main}
+SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main}
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -83,10 +84,14 @@ def main():
 
         scilaunch todo [PROJECT_DIR]
 
-    To create a project in a parent directory named 'clean' or 'todo', run, e.g., `scilaunch ./clean` or
+    To list the README sections that still need text (marked with `scilaunch:placeholder`), run:
+
+        scilaunch readme [PROJECT_DIR]
+
+    To create a project in a parent directory named like a command (e.g., 'clean'), run `scilaunch ./clean` or
     `scilaunch -o clean`.
     """
-    # Subcommands: scilaunch clean, scilaunch todo
+    # Subcommands: scilaunch clean, scilaunch todo, scilaunch readme
     if len(sys.argv) > 1 and sys.argv[1] in SUBCOMMANDS:
         return run_command(SUBCOMMANDS[sys.argv[1]], sys.argv[2:])
 
@@ -96,7 +101,8 @@ def main():
         usage=(
             "%(prog)s [-h] [-o OUT_DIR] [--no-template-check] [-v] [-V] [PARENT_DIR]\n"
             "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
-            "       %(prog)s todo [-h] [PROJECT_DIR]"
+            "       %(prog)s todo [-h] [PROJECT_DIR]\n"
+            "       %(prog)s readme [-h] [PROJECT_DIR]"
         ),
         # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
         description=(
@@ -105,7 +111,9 @@ def main():
             "  clean       Review and delete the example files of a project in stages\n"
             "              (see: scilaunch clean --help)\n"
             "  todo        List the open TODOs that the template left in a project\n"
-            "              (see: scilaunch todo --help)"
+            "              (see: scilaunch todo --help)\n"
+            "  readme      List the README sections of a project that still need text\n"
+            "              (see: scilaunch readme --help)"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

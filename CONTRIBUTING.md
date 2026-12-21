@@ -42,6 +42,10 @@ A more comprehensive contribution guide will be added in the future, in case the
 - [ ] allow passing other `cookiecutter` templates
 - [x] optional: implement `scilaunch example --remove` or so to remove example files (`scilaunch clean`)
 - [ ] add files in `/.github/ISSUE_TEMPLATE/`
+- [ ] *parked*: optionally add an `AGENTS.md` to new projects with `scilaunch` hints
+  (`CLAUDE.md` could import it with `@AGENTS.md` instead of a symlink).
+  For now, the READMEs of the project cover this.
+- [ ] *parked*: consider providing agent skills for research projects
 - [ ] *midterm ideas*: `scilaunch` methods after a project is initialized, e.g.:
   - [ ]  project specific `.scilaunch` file to save project settings (started: it tags the example files)
   - [ ] `scilaunch add` e.g. LICENSE (runs only LICENSE template)

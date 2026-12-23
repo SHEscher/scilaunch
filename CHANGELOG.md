@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+* drop the dependency `tomli-w`: `scilaunch clean` writes `.scilaunch` with `tomlkit` now
+
 ## 0.5.0
 
 * `scilaunch clean` only rewrites `.scilaunch` when its content changed, and keeps the order of its tables

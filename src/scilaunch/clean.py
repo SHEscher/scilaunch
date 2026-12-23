@@ -27,7 +27,7 @@ import tomllib
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-import tomli_w
+import tomlkit
 
 from scilaunch.errors import ScilaunchError
 
@@ -120,7 +120,7 @@ def save_manifest(root: Path, manifest: dict) -> bool:
         pass  # missing or broken file: write it
     header = MANIFEST_HEADER + (EXAMPLES_HEADER if "examples" in manifest else "")
     header += NOTES_HEADER if "notes" in manifest else ""
-    path.write_text(header + "\n" + tomli_w.dumps(manifest), encoding="utf-8")
+    path.write_text(header + "\n" + tomlkit.dumps(manifest), encoding="utf-8")
     return True
 
 

@@ -167,6 +167,25 @@ def save_manifest(root: Path, manifest: dict) -> bool:
     return True
 
 
+def check_examples(manifest: dict) -> None:
+    """Check the shape of the [[examples]] tables in `.scilaunch` (raises ScilaunchError if they are broken)."""
+    examples = manifest.get("examples", [])
+    if not isinstance(examples, list) or not all(isinstance(stage, dict) for stage in examples):
+        msg = f"'{MANIFEST_NAME}' is broken: 'examples' must be a list of tables ([[examples]]). Fix the file."
+        raise ScilaunchError(msg)
+    for i, stage in enumerate(examples, start=1):
+        files, dirs = stage.get("files", {}), stage.get("dirs", [])
+        if not isinstance(files, dict) or not all(isinstance(sha, str) for sha in files.values()):
+            msg = f"'{MANIFEST_NAME}' is broken: [[examples]] table {i} needs a table 'files' (path = SHA-256). "
+            msg += "Fix the file."
+            raise ScilaunchError(msg)
+        if not isinstance(dirs, list) or not all(isinstance(d, str) for d in dirs):
+            msg = (
+                f"'{MANIFEST_NAME}' is broken: 'dirs' of [[examples]] table {i} must be a list of paths. Fix the file."
+            )
+            raise ScilaunchError(msg)
+
+
 def is_safe_entry(root: Path, entry: str) -> bool:
     """
     Check whether a path from the project file may be acted on.
@@ -290,14 +309,21 @@ def iter_project_files(root: Path) -> Iterator[tuple[str, Path]]:
 
 
 def load_sources(root: Path, exclude: set[str]) -> dict[str, str]:
-    """Return the text of the project's source files (code, notebooks, configs), except the excluded files."""
-    return {
-        rel_path: path.read_text(encoding="utf-8", errors="ignore")
-        for rel_path, path in iter_project_files(root)
-        if path.suffix.lower() in SOURCE_SUFFIXES
-        and rel_path not in exclude
-        and path.stat().st_size <= MAX_SOURCE_SIZE
-    }
+    """
+    Return the text of the project's source files (code, notebooks, configs), except the excluded files.
+
+    Files that cannot be read (e.g., a symlink to a missing file, or no permission) are skipped.
+    """
+    sources = {}
+    for rel_path, path in iter_project_files(root):
+        if path.suffix.lower() not in SOURCE_SUFFIXES or rel_path in exclude:
+            continue
+        try:
+            if path.stat().st_size <= MAX_SOURCE_SIZE:
+                sources[rel_path] = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+    return sources
 
 
 def reference_pattern(file: str) -> re.Pattern:
@@ -562,6 +588,7 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
         return 1
 
     manifest = load_manifest(root)
+    check_examples(manifest)
     all_examples = {file for stage in manifest.get("examples", []) for file in stage.get("files", {})}
     unsafe = sorted(file for file in all_examples if not is_safe_entry(root, file))
     for file in unsafe:
@@ -582,7 +609,8 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
             for file, sha in stage["files"].items()
             if file in existing
         }
-        print(f"\n{BLUE}[{i}/{len(stages)}] {stage['stage']}: {stage.get('description', '')}{RESET}")
+        name = stage.get("stage", "Example files")
+        print(f"\n{BLUE}[{i}/{len(stages)}] {name}: {stage.get('description', '')}{RESET}")
         for file, why in sorted(reasons.items(), key=lambda item: bool(item[1])):
             print(f"    {file}" + (f"  {YELLOW}({', '.join(why)}){RESET}" if why else ""))
         if not list_only:

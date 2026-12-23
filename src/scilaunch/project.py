@@ -253,6 +253,26 @@ def update_cookiecutterrc() -> None:
     print(f"{YELLOW}\nUpdated {COOKIECUTTERRC}: {'; '.join(changes)}. Your original file: {backup}{RESET}")
 
 
+def _replace_placeholders(text: str) -> str:
+    """
+    Ask again for defaults that are still the template's placeholders (e.g., the name `NAME LASTNAME`).
+
+    :param text: Content of the new `.cookiecutterrc` file, as rendered from its template.
+    :return: The content with the answers (unchanged if no placeholder is left).
+    """
+    from scilaunch import settings  # noqa: PLC0415 (settings imports this module)
+
+    config = yaml.safe_load(text)
+    default_context = config.get("default_context") or {}
+    template = _load_template_json()
+    changed = False
+    for key in settings.setting_keys(template):
+        if key in default_context and not settings.is_valid(key, default_context[key], template):
+            default_context[key] = settings.ask_setting(key, default_context, template)
+            changed = True
+    return yaml.dump(config, sort_keys=False, indent=4, allow_unicode=True) if changed else text
+
+
 def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
     """
     Create the `.cookiecutterrc` file, or migrate and validate the existing one.
@@ -279,6 +299,8 @@ def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
             cookiecutter(template=path_to.templates.local.cookiecutterrc, output_dir=tmp_dir, **kwargs)
             rendered = Path(tmp_dir, _load_template_json()["_cache_dir"], COOKIECUTTERRC.name)
             text = rendered.read_text(encoding="utf-8")
+        if not kwargs.get("no_input"):
+            text = _replace_placeholders(text)
         # The temporary folder can be on another file system, so the content is written instead of moving the file
         _write_atomically(COOKIECUTTERRC, text)
 

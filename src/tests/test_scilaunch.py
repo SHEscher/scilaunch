@@ -672,6 +672,16 @@ def test_main_help_word(capsys, monkeypatch):
     assert "\n  new         Create a research project structure in a parent folder" in out
 
 
+def test_run_command_reports_os_errors(capsys):
+    """Test that an OSError (e.g., no permission to write to the parent folder) stops without a traceback."""
+
+    def no_permission():
+        raise PermissionError(13, "Permission denied", "/read-only/project")
+
+    assert main.run_command(no_permission) == 1
+    assert "scilaunch stopped: [Errno 13] Permission denied: '/read-only/project'" in capsys.readouterr().err
+
+
 def test_main_rejects_unknown_option(capsys, monkeypatch):
     """Test that main() stops with argparse's usage error on an unknown option, instead of ignoring it."""
     monkeypatch.setattr(main, "create", lambda **_kwargs: pytest.fail("create() must not run"))

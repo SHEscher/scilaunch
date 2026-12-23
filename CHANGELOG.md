@@ -12,6 +12,10 @@
   `.scilaunch` file (e.g., in a clone): the scilaunch badge or the note for AI assistants in README.md marks it
 * `scilaunch add author` only changes files in a scilaunch project (before, it also edited the `Author(s):` line of
   any other folder with a README.md)
+* the first run asks again if the name or email is still the placeholder (`NAME LASTNAME`, `NAME@EXAMPLE.com`),
+  and `scilaunch config` treats these placeholders as invalid
+* stop with a message instead of a traceback: on a broken `[[examples]]` table in `.scilaunch`, and when the parent
+  folder cannot be written; `scilaunch clean` skips files it cannot read (e.g., a symlink to a missing file)
 * drop the dependency `tomli-w`: `scilaunch clean` writes `.scilaunch` with `tomlkit` now
 
 ## 0.5.0

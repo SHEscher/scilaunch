@@ -52,6 +52,9 @@ def run_command(command, *args, **kwargs) -> int:
     except EOFError:  # a prompt got no input (e.g., stdin was closed)
         _print_error("scilaunch stopped: no input for a prompt.")
         return 1
+    except OSError as e:  # e.g., no permission to write to the parent folder
+        _print_error(f"scilaunch stopped: {e}")
+        return 1
     return 0 if exit_code is None else exit_code
 
 

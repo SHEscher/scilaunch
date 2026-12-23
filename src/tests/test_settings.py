@@ -122,7 +122,7 @@ def test_configure_asks_for_invalid_values(monkeypatch, capsys):
     answers(monkeypatch, "", "", "", "uvvv", "uv", "", "")
     assert settings.config_main([]) == 0
     out = capsys.readouterr().out
-    assert "The current value of 'package_manager' is invalid" in out
+    assert "The current value is invalid. Invalid value for 'package_manager': 'uvv'" in out
     assert "Please enter a valid value" in out
     assert "package_manager: uvv -> uv" in out
     default_context = read_rc()["default_context"]
@@ -266,3 +266,25 @@ def test_config_hints_quotes(capsys):
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END
+
+
+@pytest.mark.parametrize(("key", "value"), [("full_name", "NAME LASTNAME"), ("email", "NAME@EXAMPLE.com")])
+def test_placeholders_are_invalid(key, value):
+    """Test that the placeholders of the `.cookiecutterrc` template are no valid defaults."""
+    with pytest.raises(ScilaunchError, match="is still the placeholder"):
+        settings.parse_value(key, value, project._load_template_json())
+
+
+def test_first_run_asks_again_for_placeholders(monkeypatch, capsys):
+    """Test that the first run asks again for defaults that are still placeholders (e.g., after pressing Enter)."""
+    text = (
+        "default_context:\n    full_name: 'NAME LASTNAME'\n    email: 'max@example.org'\n"
+        "    package_manager: uv\n    notebook: marimo\n    init_git: True\nabbreviations:\n    gh: x\n"
+    )
+    answers(monkeypatch, "", "Max Mustermann")  # Enter is refused: the placeholder cannot stay
+    config = yaml.safe_load(project._replace_placeholders(text))
+    assert config["default_context"]["full_name"] == "Max Mustermann"
+    assert config["default_context"]["email"] == "max@example.org"
+    assert config["abbreviations"] == {"gh": "x"}
+    assert "is still the placeholder 'NAME LASTNAME'" in capsys.readouterr().out
+    assert project._replace_placeholders(text.replace("NAME LASTNAME", "Max")) == text.replace("NAME LASTNAME", "Max")

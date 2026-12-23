@@ -8,6 +8,7 @@ Run with:
 """
 
 # %% Import
+import contextlib
 import hashlib
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ import sys
 
 import pytest
 from scilaunch import clean, main
+from scilaunch.errors import ScilaunchError
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -550,3 +552,34 @@ def test_clean_note_commit_hint(project_with_note, capsys):
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END
+
+
+def test_clean_skips_dangling_symlinks(project):
+    """Test that a symlink to a missing file (or another unreadable file) does not stop `scilaunch clean`."""
+    with contextlib.suppress(OSError):  # e.g., no permission to create symlinks on Windows
+        (project / "code/proj/missing.py").symlink_to(project / "nowhere.py")
+    assert clean.clean(project, yes=True) == 0
+
+
+@pytest.mark.parametrize(
+    ("examples", "message"),
+    [
+        ('examples = ["data/x.csv"]\n', "'examples' must be a list of tables"),
+        ('[[examples]]\nstage = "Data"\nfiles = ["data/x.csv"]\n', "needs a table 'files'"),
+        ('[[examples]]\nstage = "Data"\ndirs = "data"\n[examples.files]\n', "must be a list of paths"),
+    ],
+)
+def test_clean_reports_broken_project_file(project, examples, message):
+    """Test that a broken [[examples]] table stops `scilaunch clean` with a message instead of a traceback."""
+    (project / clean.MANIFEST_NAME).write_text(examples, encoding="utf-8")
+    with pytest.raises(ScilaunchError, match=message):
+        clean.clean(project, yes=True)
+
+
+def test_clean_stage_without_name(project, capsys):
+    """Test that an [[examples]] table without 'stage' gets a default name."""
+    manifest = clean.load_manifest(project)
+    del manifest["examples"][0]["stage"]
+    clean.save_manifest(project, manifest)
+    assert clean.clean(project, list_only=True) == 0
+    assert "[1/2] Example files: " in capsys.readouterr().out

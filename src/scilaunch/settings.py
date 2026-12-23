@@ -60,6 +60,9 @@ def parse_value(key: str, value: object, template: dict) -> object:
             raise ScilaunchError(msg)
         return value
     text = str(value).strip()
+    if text and text == str(default):
+        msg = f"'{key}' is still the placeholder {text!r}. Enter your own value."
+        raise ScilaunchError(msg)
     if key == "email":
         return check_email(text)  # may be empty: then the projects get no email
     if not text:
@@ -205,7 +208,10 @@ def ask_setting(key: str, default_context: dict, template: dict) -> object:
     )
     prompt = f"{key}" + (f" ({allowed})" if allowed else "") + f" [{shown}]: "
     if key in default_context and not valid:
-        print(f"{RED}  The current value of '{key}' is invalid: {current!r}.{RESET}")
+        try:
+            parse_value(key, current, template)
+        except ScilaunchError as e:
+            print(f"{RED}  The current value is invalid. {e}{RESET}")
     while True:
         answer = input(prompt).strip()
         if not answer:

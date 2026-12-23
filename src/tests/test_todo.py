@@ -79,7 +79,16 @@ def test_todo_in_clone_without_project_file(project, capsys):
     (project / "README.md").write_text("# Project\n", encoding="utf-8")
     assert todo.todo(project) == 0
     assert "    pyproject.toml:3           change to actual keywords\n" in capsys.readouterr().out
-    assert todo.todo(project / "code") == 1  # without .scilaunch, only from the project folder itself
+    assert todo.todo(project / "code") == 1  # without .scilaunch or a marked README.md: only from the project folder
+
+    # With the scilaunch badge in README.md, the project folder is found from a subfolder too
+    (project / "README.md").write_text(
+        "# Project\n\n[badge](https://shescher.github.io/scilaunch/)\n", encoding="utf-8"
+    )
+    (project / "code/README.md").write_text("# code\n", encoding="utf-8")
+    capsys.readouterr()
+    assert todo.todo(project / "code") == 0
+    assert "    pyproject.toml:3           change to actual keywords\n" in capsys.readouterr().out
 
 
 def test_find_todos_skips_data_env_binary_and_symlinks(project, tmp_path_factory):

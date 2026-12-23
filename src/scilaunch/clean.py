@@ -47,6 +47,9 @@ NOTES_HEADER = (
     "# [[notes]] marks the note about them in README.md (SHA-256 of its text), removed once they are gone.\n"
 )
 
+# The scilaunch badge and the note for AI assistants mark the main README.md of a project (see `find_project_dir`)
+PROJECT_README_MARKER = re.compile(r"shescher\.github\.io/scilaunch|<!--[ \t]*scilaunch:agents", re.IGNORECASE)
+
 # Marker lines around the note about the example files (e.g., in README.md), invisible in rendered Markdown
 NOTE_OPEN = re.compile(r"^[ \t]*<!--[ \t]*scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
 NOTE_CLOSE = re.compile(r"^[ \t]*<!--[ \t]*/scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
@@ -69,21 +72,63 @@ def find_project_root(start: str | Path) -> Path | None:
     return None
 
 
-def find_project_dir(project_dir: str | Path) -> Path | None:
+def is_project_readme(directory: Path) -> bool:
+    """Check whether `directory` has a README.md with a scilaunch marker (see `PROJECT_README_MARKER`)."""
+    try:
+        text = (directory / "README.md").read_text(encoding="utf-8", errors="ignore")
+    except OSError:  # e.g., no README.md
+        return False
+    return bool(PROJECT_README_MARKER.search(text))
+
+
+def git_top_level(directory: Path) -> Path | None:
+    """Return the top folder of the git repository that contains `directory` (None: no repository, or no git)."""
+    try:
+        result = subprocess.run(  # noqa: S603
+            ["git", "-C", str(directory), "rev-parse", "--show-toplevel"],  # noqa: S607
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+    except OSError:  # git is not installed
+        return None
+    return Path(result.stdout.strip()).resolve() if result.returncode == 0 and result.stdout.strip() else None
+
+
+def find_project_dir(project_dir: str | Path, strict: bool = False) -> Path | None:
     """
     Return the project folder (or None).
 
-    That is the first folder from `project_dir` upwards that contains a `.scilaunch` file,
-    or else `project_dir` itself if it has a README.md (e.g., a clone: git does not track `.scilaunch`).
+    That is the first folder from `project_dir` upwards that contains a `.scilaunch` file, or else whose README.md
+    has the scilaunch badge or the note for AI assistants (e.g., in a clone: git does not track `.scilaunch`).
+
+    Unless `strict`, a project without these marks (e.g., from an older template) is found too: the top folder of
+    its git repository, or else `project_dir` itself, if it has a README.md.
+
+    :param project_dir: Folder to start from (e.g., a subfolder of the project).
+    :param strict: Whether only a folder with a `.scilaunch` file or a marked README.md counts (e.g., before
+        a command changes files).
     """
-    root = find_project_root(project_dir)
-    if root is None and (Path(project_dir) / "README.md").is_file():
-        root = Path(project_dir).resolve()
+    start = Path(project_dir).resolve()
+    root = find_project_root(start)
+    if root is None:
+        root = next((directory for directory in (start, *start.parents) if is_project_readme(directory)), None)
+    if root is None and not strict:
+        top = git_top_level(start)
+        candidates = [top] if top is not None else []
+        root = next((directory for directory in [*candidates, start] if (directory / "README.md").is_file()), None)
     return root
 
 
-def no_project_message(project_dir: str | Path, command: str) -> str:
+def no_project_message(project_dir: str | Path, command: str, strict: bool = False) -> str:
     """Return the message for a `project_dir` without a project folder (see `find_project_dir`)."""
+    if strict:
+        return (
+            f"{RED}'{Path(project_dir).resolve()}' is not in a scilaunch project: there is no '{MANIFEST_NAME}' file, "
+            f"and no README.md with the scilaunch badge, in it or its parents. "
+            f"Run `scilaunch {command}` in the project folder.{RESET}"
+        )
     return (
         f"{RED}No '{MANIFEST_NAME}' file found in '{Path(project_dir).resolve()}' or its parents, "
         f"and no README.md in it. Run `scilaunch {command}` in the project folder.{RESET}"

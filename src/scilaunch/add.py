@@ -392,15 +392,15 @@ def add_author(project_dir: str | Path = ".", author: Author | None = None, main
     All changes are planned first and written at the end, so a file that cannot be changed leaves the others as
     they are planned (not half-written).
 
-    :param project_dir: Project directory (or any directory within it, if the project has a .scilaunch file).
+    :param project_dir: Project folder, or a folder within it (see `find_project_dir` with `strict`).
     :param author: Author to add (None: ask for it).
     :param maintainer: Whether to add the author to `maintainers` in `pyproject.toml` too (None: ask, if asking
         for the author; else yes, since in research projects the maintainers are nearly always authors).
     :return: exit code (1 if the author could not be added to any file)
     """
-    root = find_project_dir(project_dir)
+    root = find_project_dir(project_dir, strict=True)  # files are changed: only in a project made with scilaunch
     if root is None:
-        print(no_project_message(project_dir, "add author"))
+        print(no_project_message(project_dir, "add author", strict=True))
         return 1
     citation, pyproject, readme = root / "CITATION.cff", root / "pyproject.toml", root / "README.md"
     with_pyproject = has_project_table(pyproject)

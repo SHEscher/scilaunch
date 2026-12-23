@@ -8,6 +8,10 @@
   `scilaunch clean`), and `scilaunch help` shows the help. `-o PARENT_DIR` still works, for scripts
 * colour the output only on a terminal, and not if the environment variable `NO_COLOR` is set
   (before, a pipe or a log file got the colour codes)
+* `scilaunch todo`, `readme` and `add author` find the project folder from a subfolder too, also without a
+  `.scilaunch` file (e.g., in a clone): the scilaunch badge or the note for AI assistants in README.md marks it
+* `scilaunch add author` only changes files in a scilaunch project (before, it also edited the `Author(s):` line of
+  any other folder with a README.md)
 * drop the dependency `tomli-w`: `scilaunch clean` writes `.scilaunch` with `tomlkit` now
 
 ## 0.5.0

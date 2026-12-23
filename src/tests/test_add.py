@@ -51,6 +51,7 @@ def project(tmp_path):
     (tmp_path / "README.md").write_text(README, encoding="utf-8", newline="\n")
     (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8", newline="\n")
     (tmp_path / "CITATION.cff").write_text(CITATION, encoding="utf-8", newline="\n")
+    (tmp_path / ".scilaunch").write_text('[template]\nname = "research-project"\n', encoding="utf-8")
     return tmp_path
 
 
@@ -150,7 +151,9 @@ def test_add_author_keeps_crlf(project):
 
 def test_add_author_lite_project(tmp_path, monkeypatch):
     """Test a project without pyproject.toml: no maintainer question, CITATION.cff and README.md are updated."""
-    (tmp_path / "README.md").write_text(README, encoding="utf-8", newline="\n")
+    # A lite project has no .scilaunch file: the scilaunch badge in README.md marks it
+    badge = "\n[badge](https://shescher.github.io/scilaunch/)\n"
+    (tmp_path / "README.md").write_text(README + badge, encoding="utf-8", newline="\n")
     (tmp_path / "CITATION.cff").write_text(CITATION, encoding="utf-8", newline="\n")
     answers(monkeypatch, "Max", "Mustermann", "", "", "")  # no fifth question about maintainers
     assert add.add_author(tmp_path) == 0
@@ -235,8 +238,9 @@ def test_add_author_skips_files_that_are_no_utf8(project, capsys):
 
 
 def test_add_author_fails_where_nothing_can_be_added(tmp_path, capsys):
-    """Test the exit code in a folder whose README.md has no Author(s) line (e.g., a subfolder of a clone)."""
+    """Test the exit code in a project whose README.md has no Author(s) line (and no other file to change)."""
     (tmp_path / "README.md").write_text("# Code\n", encoding="utf-8", newline="\n")
+    (tmp_path / ".scilaunch").write_text("", encoding="utf-8")
     assert add.add_author(tmp_path, author=MAX) == 1
     assert "was not added. Run `scilaunch add author` in the project folder" in capsys.readouterr().out
 
@@ -265,7 +269,7 @@ def test_check_email_matches_citation_cff(email):
 def test_add_author_without_project(tmp_path, capsys):
     """Test that a folder without README.md (or .scilaunch) is rejected."""
     assert add.add_author(tmp_path, author=MAX) == 1
-    assert "No '.scilaunch' file found" in capsys.readouterr().out
+    assert "is not in a scilaunch project" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -296,3 +300,24 @@ def test_main_dispatches_add(project, monkeypatch, capsys):
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END
+
+
+def test_add_author_only_in_scilaunch_projects(tmp_path, capsys):
+    """Test that a folder without .scilaunch and without the scilaunch badge in its README.md is not changed."""
+    text = "# Other notes\n\n    Author(s):  Erika Beispiel\n"
+    (tmp_path / "README.md").write_text(text, encoding="utf-8")
+    assert add.add_author(tmp_path, author=MAX) == 1
+    assert "is not in a scilaunch project" in capsys.readouterr().out
+    assert (tmp_path / "README.md").read_text(encoding="utf-8") == text
+
+
+def test_add_author_from_subfolder(project):
+    """Test that the project folder is found from a subfolder via the badge in its README.md (e.g., in a clone)."""
+    (project / ".scilaunch").unlink()  # git does not track it
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    (project / "README.md").write_text(readme + "\n[badge](https://shescher.github.io/scilaunch/)\n", encoding="utf-8")
+    (project / "code").mkdir()
+    (project / "code/README.md").write_text("# code\n\n    Author(s):  Jane Doe\n", encoding="utf-8")
+    assert add.add_author(project / "code", author=MAX, maintainer=False) == 0
+    assert "Max Mustermann" in (project / "README.md").read_text(encoding="utf-8")
+    assert "Max Mustermann" not in (project / "code/README.md").read_text(encoding="utf-8")

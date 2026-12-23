@@ -254,7 +254,7 @@ def test_update_cookiecutterrc_rewrites_once(capsys):
     assert f"Updated {project.COOKIECUTTERRC}: " in out
     assert "'init_git: no' -> 'init_git: false'" in out
     assert f"Your original file: {backup_path()}" in out
-    assert "\n" not in out.strip().removeprefix("\033[33m\n")  # one line
+    assert "\n" not in out.strip()  # one line
 
     # The second run changes nothing
     mtime = project.COOKIECUTTERRC.stat().st_mtime_ns

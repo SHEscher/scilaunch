@@ -20,14 +20,12 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from scilaunch.clean import (
-    BLUE,
-    GREEN,
     MAX_SOURCE_SIZE,
-    RESET,
     find_project_dir,
     iter_project_files,
     no_project_message,
 )
+from scilaunch.style import BLUE, GREEN, RESET
 
 if TYPE_CHECKING:
     from pathlib import Path

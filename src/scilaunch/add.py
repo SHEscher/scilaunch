@@ -28,8 +28,9 @@ import yaml
 from tomlkit.items import AoT, Array
 
 from scilaunch import project
-from scilaunch.clean import BLUE, GREEN, RESET, YELLOW, find_project_dir, in_git_repo, no_project_message
+from scilaunch.clean import find_project_dir, in_git_repo, no_project_message
 from scilaunch.errors import ScilaunchError
+from scilaunch.style import BLUE, GREEN, RESET, YELLOW
 
 if TYPE_CHECKING:
     from pathlib import Path

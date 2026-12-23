@@ -2,6 +2,8 @@
 
 ## 0.5.1
 
+* colour the output only on a terminal, and not if the environment variable `NO_COLOR` is set
+  (before, a pipe or a log file got the colour codes)
 * drop the dependency `tomli-w`: `scilaunch clean` writes `.scilaunch` with `tomlkit` now
 
 ## 0.5.0

@@ -15,6 +15,7 @@ from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
 from scilaunch.readme import readme_main
 from scilaunch.settings import config_main
+from scilaunch.style import RED, RESET
 from scilaunch.todo import todo_main
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -27,7 +28,7 @@ SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main, "c
 
 def _print_error(msg: str) -> None:
     """Print an error message in red to stderr."""
-    print(f"\033[31m\n{msg}\033[0m\n", file=sys.stderr)
+    print(f"{RED}\n{msg}{RESET}\n", file=sys.stderr)
 
 
 def run_command(command, *args, **kwargs) -> int:

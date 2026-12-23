@@ -16,6 +16,7 @@ from cookiecutter.main import cookiecutter
 
 from scilaunch.configs import path_to
 from scilaunch.errors import ScilaunchError
+from scilaunch.style import BLUE, GREEN, RED, RESET, UNDERLINE, YELLOW
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -249,7 +250,7 @@ def update_cookiecutterrc() -> None:
     backup = _backup_cookiecutterrc(original)
     newline = "\r\n" if b"\r\n" in original else "\n"
     _write_atomically(COOKIECUTTERRC, yaml.dump(config, sort_keys=False, indent=4, allow_unicode=True), newline)
-    print(f"\033[33m\nUpdated {COOKIECUTTERRC}: {'; '.join(changes)}. Your original file: {backup}\033[0m")
+    print(f"{YELLOW}\nUpdated {COOKIECUTTERRC}: {'; '.join(changes)}. Your original file: {backup}{RESET}")
 
 
 def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
@@ -269,10 +270,10 @@ def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
     # Check whether the .cookiecutterrc file exists in the home directory
     if not COOKIECUTTERRC.exists():
         print(
-            f"\033[34m\nSetting default values in {COOKIECUTTERRC} for your new projects. "
+            f"{BLUE}\nSetting default values in {COOKIECUTTERRC} for your new projects. "
             f"This should be done only once ...\n\n"
             f"Note, except for the name and email, recommended defaults are in (*) "
-            f"and can be confirmed with just pressing Enter\n\033[0m"
+            f"and can be confirmed with just pressing Enter\n{RESET}"
         )
         with tempfile.TemporaryDirectory() as tmp_dir:
             cookiecutter(template=path_to.templates.local.cookiecutterrc, output_dir=tmp_dir, **kwargs)
@@ -282,11 +283,11 @@ def create_cookiecutterrc(verbose: bool = False, **kwargs) -> None:
         _write_atomically(COOKIECUTTERRC, text)
 
         # Report
-        print(f"\033[32m\nCreated {COOKIECUTTERRC}\n\033[0m")
+        print(f"{GREEN}\nCreated {COOKIECUTTERRC}\n{RESET}")
         print(text)
         print(
-            f"\033[33m\nTo change your defaults later, run `scilaunch config` "
-            f"(or edit the file: {COOKIECUTTERRC}).\n\033[0m"
+            f"{YELLOW}\nTo change your defaults later, run `scilaunch config` "
+            f"(or edit the file: {COOKIECUTTERRC}).\n{RESET}"
         )
 
     else:
@@ -327,9 +328,9 @@ def _fetch_template(template: Path) -> None:
             return
         reason = _git_message(result)
     msg = f"Unable to fetch data from the remote repository of the '{template.name}' template ({reason})."
-    print(f"\033[31m\n{msg}\nCheck your internet connection!\033[0m")
-    if _check_str_to_bool(input("\033[33mDo you want to continue nonetheless [y/n]? \033[0m")):
-        print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
+    print(f"{RED}\n{msg}\nCheck your internet connection!{RESET}")
+    if _check_str_to_bool(input(f"{YELLOW}Do you want to continue nonetheless [y/n]? {RESET}")):
+        print(f"{YELLOW}\nUsing local version of the '{template.name}' template.\n{RESET}")
         return
     raise ScilaunchError(msg)
 
@@ -341,10 +342,10 @@ def _offer_update(template: Path, upstream: str, ahead: int, behind: int) -> Non
     No update is offered if the clone has local commits or uncommitted changes. If the update fails, git's message is
     shown. In these cases, the local version is used as it is.
     """
-    use_local = f"Using local version of the '{template.name}' template.\n\033[0m"
+    use_local = f"Using local version of the '{template.name}' template.\n{RESET}"
     if ahead:
         print(
-            f"\033[33m\nYour local version of the '{template.name}' template has {ahead} local commit(s) and lacks "
+            f"{YELLOW}\nYour local version of the '{template.name}' template has {ahead} local commit(s) and lacks "
             f"{behind} commit(s) of {upstream}, so scilaunch does not update it. Merge or rebase it yourself in "
             f"{template}.\n{use_local}"
         )
@@ -352,7 +353,7 @@ def _offer_update(template: Path, upstream: str, ahead: int, behind: int) -> Non
     # Untracked files do not block the update: git refuses to fast-forward if it would overwrite them
     if _git(template, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         print(
-            f"\033[33m\nYour local version of the '{template.name}' template lacks {behind} commit(s) of {upstream}, "
+            f"{YELLOW}\nYour local version of the '{template.name}' template lacks {behind} commit(s) of {upstream}, "
             f"but has uncommitted changes, so scilaunch does not update it. Commit or stash them in {template}, "
             f"and update it with 'git pull --ff-only'.\n{use_local}"
         )
@@ -360,17 +361,17 @@ def _offer_update(template: Path, upstream: str, ahead: int, behind: int) -> Non
 
     if not _check_str_to_bool(
         input(
-            f"\033[33m\nYour local version of the '{template.name}' template is not up-to-date "
-            f"({behind} new commit(s) on {upstream}).\nDo you want to update it now [y/n]: \033[0m"
+            f"{YELLOW}\nYour local version of the '{template.name}' template is not up-to-date "
+            f"({behind} new commit(s) on {upstream}).\nDo you want to update it now [y/n]: {RESET}"
         )
     ):
-        print(f"\033[33m\n{use_local}")
+        print(f"{YELLOW}\n{use_local}")
         return
     result = _git(template, "merge", "--ff-only", "--quiet", "@{u}")
     if result.returncode != 0:
-        print(f"\033[33m\nUpdating the '{template.name}' template failed:\n{_git_message(result)}\n{use_local}")
+        print(f"{YELLOW}\nUpdating the '{template.name}' template failed:\n{_git_message(result)}\n{use_local}")
         return
-    print(f"\033[32m\nUpdated local version of the '{template.name}' template.\n\033[0m")
+    print(f"{GREEN}\nUpdated local version of the '{template.name}' template.\n{RESET}")
 
 
 def update_local_template(template: Path, verbose: bool = False) -> None:
@@ -385,9 +386,9 @@ def update_local_template(template: Path, verbose: bool = False) -> None:
     :param bool verbose: Whether to print verbose output.
     :raises ScilaunchError: If the fetch fails and the user does not want to continue with the local version.
     """
-    use_local = f"Using local version of the '{template.name}' template.\n\033[0m"
+    use_local = f"Using local version of the '{template.name}' template.\n{RESET}"
     if shutil.which("git") is None:
-        print(f"\033[33m\ngit is not installed, so scilaunch cannot check for updates of the template. {use_local}")
+        print(f"{YELLOW}\ngit is not installed, so scilaunch cannot check for updates of the template. {use_local}")
         return
     if verbose:
         print(f"Checking whether '{template.name}' template is up-to-date ...")
@@ -395,7 +396,7 @@ def update_local_template(template: Path, verbose: bool = False) -> None:
     result = _git(template, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if result.returncode != 0:
         print(
-            f"\033[33m\nCannot check for updates of the '{template.name}' template without an upstream branch "
+            f"{YELLOW}\nCannot check for updates of the '{template.name}' template without an upstream branch "
             f"(git: {_git_message(result)}).\n{use_local}"
         )
         return
@@ -408,7 +409,7 @@ def update_local_template(template: Path, verbose: bool = False) -> None:
         ahead, behind = (int(n) for n in result.stdout.split())
     except ValueError:
         print(
-            f"\033[33m\nCannot compare the '{template.name}' template with {upstream} "
+            f"{YELLOW}\nCannot compare the '{template.name}' template with {upstream} "
             f"(git: {_git_message(result)}).\n{use_local}"
         )
         return
@@ -442,17 +443,17 @@ def create(
         create_cookiecutterrc(verbose=verbose)
 
     # Create the project
-    print(f"\033[34m\nStart creating a new research project structure in {out_dir} ...\n\033[0m")
+    print(f"{BLUE}\nStart creating a new research project structure in {out_dir} ...\n{RESET}")
     template = Path(path_to.templates.local.research_project).expanduser()
     if not template.exists():
         template = path_to.templates.remote.research_project
     elif check_local_template:
         update_local_template(template, verbose=verbose)
     else:
-        print(f"\033[33m\nUsing local version of the '{template.name}' template.\n\033[0m")
+        print(f"{YELLOW}\nUsing local version of the '{template.name}' template.\n{RESET}")
 
     # Run cookiecutter on the template
-    print("\033[4m\033[34m\nProvide information about your research project:\n\033[0m")
+    print(f"{UNDERLINE}{BLUE}\nProvide information about your research project:\n{RESET}")
     # The template's post-generation hook ends with the next steps (starting with a `cd` into the project folder).
     # It runs inside the new project folder, so it gets the caller's folder for the `cd` hint (the environment
     # variable PWD is stale if scilaunch was started from another program with a different working directory).

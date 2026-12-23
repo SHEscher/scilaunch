@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 import tomlkit
 
 from scilaunch.errors import ScilaunchError
+from scilaunch.style import BLUE, GREEN, RED, RESET, YELLOW
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -55,9 +56,6 @@ SOURCE_SUFFIXES = {".py", ".ipynb", ".r", ".rmd", ".qmd", ".jl", ".m", ".sh", ".
 SKIP_DIRS = {"venv", "node_modules", "__pycache__", "build", "dist"}  # plus hidden dirs (.venv, .pixi, .git, ...)
 SKIP_TOP_DIRS = {"data"}  # large data folders at the project root
 MAX_SOURCE_SIZE = 5_000_000  # bytes
-
-BLUE, GREEN, YELLOW, RED, RESET = "\033[34m", "\033[32m", "\033[33m", "\033[31m", "\033[0m"
-
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 

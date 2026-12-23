@@ -22,11 +22,9 @@ import yaml
 from scilaunch import project
 from scilaunch.add import check_email
 from scilaunch.errors import ScilaunchError
+from scilaunch.style import BLUE, GREEN, GREY, RED, RESET, YELLOW
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
-
-BLUE, GREEN, YELLOW, RED, GREY, RESET = "\033[34m", "\033[32m", "\033[33m", "\033[31m", "\033[90m", "\033[0m"
-
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 

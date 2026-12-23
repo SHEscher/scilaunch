@@ -16,7 +16,8 @@ A tiny program for you that lays the foundation for great discoveries.
 `scilaunch` helps you to set up your research project:
 
 1. it creates a canonical directory structure tailored for research projects
-    ```
+
+    ```text
     🚀 yourgreatstudy/
     ├── 📄 README.md
     ├── 📂 code
@@ -48,6 +49,7 @@ A tiny program for you that lays the foundation for great discoveries.
     └── 📂 results
         └── 📁 datavisualization
     ```
+
 2. `scilaunch` prepares your research code, e.g., as a `Python` package ready for `import`
 
 3. `scilaunch` sets up a project environment with the package manager of your choice (`pixi`, `uv`, `conda`, or `pip`), including the notebook tool of your choice ([`marimo`](https://marimo.io) or `jupyter`, which gets the environment as kernel)

@@ -6,8 +6,8 @@
   Plain `scilaunch` still creates a project in the current folder. Any other word after `scilaunch` stops with an
   error instead of creating a project in a folder of that name (e.g., a typo like `scilaunch claen` suggests
   `scilaunch clean`), and `scilaunch help` shows the help. `-o PARENT_DIR` still works, for scripts
-* colour the output only on a terminal, and not if the environment variable `NO_COLOR` is set
-  (before, a pipe or a log file got the colour codes)
+* color the output only on a terminal, and not if the environment variable `NO_COLOR` is set
+  (before, a pipe or a log file got the color codes)
 * `scilaunch todo`, `readme` and `add author` find the project folder from a subfolder too, also without a
   `.scilaunch` file (e.g., in a clone): the scilaunch badge or the note for AI assistants in README.md marks it
 * `scilaunch add author` only changes files in a scilaunch project (before, it also edited the `Author(s):` line of

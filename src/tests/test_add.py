@@ -232,7 +232,7 @@ def test_add_author_skips_files_that_are_no_utf8(project, capsys):
     """Test that a file that is no UTF-8 text is reported and skipped, while the others are changed."""
     (project / "README.md").write_bytes("    Author(s):  J\xfcrgen Doe\n".encode("latin-1"))
     assert add.add_author(project, author=MAX) == 0
-    assert "README.md       skipped: no UTF-8 text" in capsys.readouterr().out  # no colours: not a terminal
+    assert "README.md       skipped: no UTF-8 text" in capsys.readouterr().out  # no colors: not a terminal
     assert cff_authors(project)[-1]["family-names"] == "Mustermann"
     assert (project / "README.md").read_bytes() == "    Author(s):  J\xfcrgen Doe\n".encode("latin-1")
 

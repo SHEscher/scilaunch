@@ -103,7 +103,7 @@ def test_set_same_value_writes_nothing(rc, capsys):
     [
         ("notebook", "marrimo", "Choose one of: marimo, jupyter"),
         ("init_git", "maybe", "Use yes or no"),
-        ("colour", "red", "Unknown key: 'colour'"),
+        ("color", "red", "Unknown key: 'color'"),
     ],
 )
 def test_set_rejects_invalid_input(rc, key, value, message):

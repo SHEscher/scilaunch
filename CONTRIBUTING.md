@@ -50,7 +50,8 @@ A more comprehensive contribution guide will be added in the future, in case the
   README (the check for an author who is already listed splits the line at commas)
 - [ ] *midterm ideas*: `scilaunch` methods after a project is initialized, e.g.:
   - [ ]  project specific `.scilaunch` file to save project settings (started: it tags the example files;
-    next: record the answers and the template version of a project; note that git ignores the file)
+    the template records its version and commit there; next: record the answers of a project; note that git
+    ignores the file)
   - [ ] `scilaunch add license` (runs only the LICENSE template; `scilaunch add author` exists)
   - [ ] `scilaunch docs` create docs website
   - [ ] ...

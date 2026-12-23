@@ -189,16 +189,16 @@ def test_main_rejects_unknown_clean_args(monkeypatch, capsys):
     assert exit_info.value.code == 2  # noqa: PLR2004
     err = capsys.readouterr().err
     assert "unrecognized arguments: --dry-run" in err
-    assert "`scilaunch ./clean` or `scilaunch -o clean`" in err
+    assert "`scilaunch new clean`" in err
 
 
 def test_main_creates_project_in_folder_clean(monkeypatch):
-    """Test that `scilaunch ./clean -v` creates a project in the folder 'clean'."""
+    """Test that `scilaunch new clean -v` creates a project in the folder 'clean'."""
     calls = {}
     monkeypatch.setattr(main, "create", lambda **kwargs: calls.update(kwargs))
-    monkeypatch.setattr(sys, "argv", ["scilaunch", "./clean", "-v"])
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "new", "clean", "-v"])
     assert main.main() == 0
-    assert calls == {"out_dir": "./clean", "check_local_template": True, "verbose": True}
+    assert calls == {"out_dir": "clean", "check_local_template": True, "verbose": True}
 
 
 def test_clean_keeps_used_files(project, capsys):
@@ -244,7 +244,7 @@ def test_main_help_lists_clean(capsys, monkeypatch):
         main.main()
     out = capsys.readouterr().out
     assert "scilaunch clean [-h] [-l] [-y] [PROJECT_DIR]" in out
-    assert "commands:\n  clean" in out
+    assert "\n  clean       Review and delete" in out
 
 
 def test_clean_keeps_user_dirs(project):

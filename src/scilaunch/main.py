@@ -2,6 +2,7 @@
 
 # %% Import
 import argparse
+import difflib
 import logging
 import sys
 from importlib.metadata import PackageNotFoundError, version
@@ -17,11 +18,6 @@ from scilaunch.readme import readme_main
 from scilaunch.settings import config_main
 from scilaunch.style import RED, RESET
 from scilaunch.todo import todo_main
-
-# %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
-
-# Subcommands (a parent directory with one of these names must be given as, e.g., './clean' or via -o)
-SUBCOMMANDS = {"clean": clean_main, "todo": todo_main, "readme": readme_main, "config": config_main, "add": add_main}
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -59,25 +55,127 @@ def run_command(command, *args, **kwargs) -> int:
     return 0 if exit_code is None else exit_code
 
 
-def main():
+def build_create_parser(new: bool = False) -> argparse.ArgumentParser:
+    """
+    Build the argument parser for creating a project: plain `scilaunch` (in the current folder) or `scilaunch new`.
+
+    :param new: Whether to build the parser of `scilaunch new` (with a PARENT_DIR) instead of plain `scilaunch`.
+    """
+    if new:
+        parser = argparse.ArgumentParser(
+            prog="scilaunch new", description="Create a research project structure in a parent folder."
+        )
+        parser.add_argument(
+            "out",
+            metavar="PARENT_DIR",
+            type=str,
+            nargs="?",
+            default=str(Path.cwd()),
+            help="Parent folder of the new project (created if missing; default: current folder)",
+        )
+    else:
+        parser = argparse.ArgumentParser(
+            prog="scilaunch",
+            usage=(
+                "%(prog)s [-h] [--no-template-check] [-v] [-V]\n"
+                "       %(prog)s new [-h] [--no-template-check] [-v] [PARENT_DIR]\n"
+                "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
+                "       %(prog)s todo [-h] [PROJECT_DIR]\n"
+                "       %(prog)s readme [-h] [PROJECT_DIR]\n"
+                "       %(prog)s config [-h] [-l | -p] [KEY VALUE]\n"
+                "       %(prog)s add author [-h] [PROJECT_DIR]"
+            ),
+            # The commands are dispatched in main(), so they are listed here for the help
+            description=(
+                "Create a research project structure in the current folder, or run one of the commands.\n\n"
+                "commands:\n"
+                "  new         Create a research project structure in a parent folder\n"
+                "              (see: scilaunch new --help)\n"
+                "  clean       Review and delete the example files of a project in stages\n"
+                "              (see: scilaunch clean --help)\n"
+                "  todo        List the open TODOs that the template left in a project\n"
+                "              (see: scilaunch todo --help)\n"
+                "  readme      List the README sections of a project that still need text\n"
+                "              (see: scilaunch readme --help)\n"
+                "  config      Show or change your defaults for new projects in ~/.cookiecutterrc\n"
+                "              (see: scilaunch config --help)\n"
+                "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README.md)\n"
+                "              (see: scilaunch add author --help)"
+            ),
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
+        # Kept for scripts: same as `scilaunch new OUT_DIR`
+        parser.add_argument("-o", "--out-dir", dest="out", default=str(Path.cwd()), help=argparse.SUPPRESS)
+        parser.add_argument("--out_dir", dest="out", help=argparse.SUPPRESS)  # former spelling
+    parser.add_argument(
+        "--no-template-check",
+        action="store_true",
+        help="Skip the update check of the local template clone (~/.cookiecutters/research-project)",
+    )
+    parser.add_argument("-v", "--verbose", action=argparse.BooleanOptionalAction, default=False, help="verbose output")
+    if not new:
+        parser.add_argument(
+            "-V",
+            "--version",
+            action=argparse.BooleanOptionalAction,
+            default=False,
+            help="Display scilaunch version information",
+        )
+    return parser
+
+
+def run_create(flags: argparse.Namespace) -> int:
+    """Create a project with the parsed options of `scilaunch` or `scilaunch new`."""
+    # cookiecutter logs a full traceback if a template hook fails; the hooks explain the reason themselves
+    logging.getLogger("cookiecutter.hooks").setLevel(logging.CRITICAL)
+    return run_command(
+        create,
+        out_dir=flags.out,
+        check_local_template=not flags.no_template_check,
+        verbose=flags.verbose,
+    )
+
+
+def new_main(argv: list[str] | None = None) -> int:
+    """Run `scilaunch new [PARENT_DIR]` from the command line."""
+    return run_create(build_create_parser(new=True).parse_args(argv))
+
+
+# The commands after `scilaunch` (plain `scilaunch` creates a project in the current folder)
+COMMANDS = {
+    "new": new_main,
+    "clean": clean_main,
+    "todo": todo_main,
+    "readme": readme_main,
+    "config": config_main,
+    "add": add_main,
+}
+
+
+def unknown_command_message(word: str) -> str:
+    """Return the error message for a word after `scilaunch` that is no command (e.g., a typo or a folder)."""
+    if word in COMMANDS:
+        return f"Put the command first, e.g., `scilaunch {word} ...`."
+    msg = f"Unknown command: '{word}'."
+    close = difflib.get_close_matches(word, COMMANDS, n=1)
+    if close and not Path(word).exists():
+        msg += f" Did you mean `scilaunch {close[0]}`?"
+    return msg + f"\nTo create a project in the folder '{word}', run `scilaunch new {word}` (see `scilaunch -h`)."
+
+
+def main(argv: list[str] | None = None) -> int:
     """
     Run the main function of `scilaunch`.
 
-    `scilaunch` should be run via the command line:
+    `scilaunch` should be run via the command line. To create a research project in the current folder, run:
 
         scilaunch
 
-    Optionally, set the output directory with the `-o` or `--out-dir` flag.
-    Or just add the output directory without any flags.
+    To create it in another parent folder, run:
 
-        scilaunch PARENT/DIR
+        scilaunch new PARENT/DIR
 
-    If no target/output directory is set,
-    the current working directory is used as the parent directory for the initialized research project.
-
-    To skip the update check of the local template clone (e.g., when offline), run:
-
-        scilaunch --no-template-check
+    To skip the update check of the local template clone (e.g., when offline), add `--no-template-check`.
 
     To review and delete the example files of a project in stages, run (see `scilaunch clean --help`):
 
@@ -99,87 +197,36 @@ def main():
 
         scilaunch add author [PROJECT_DIR]
 
-    To create a project in a parent directory named like a command (e.g., 'clean'), run `scilaunch ./clean` or
-    `scilaunch -o clean`.
+    Any other word after `scilaunch` (e.g., a typo of a command) stops with an error.
+
+    :param argv: Command line arguments (default: `sys.argv[1:]`).
+    :return: Exit code (see `run_command`; 2 for usage errors).
     """
-    # Subcommands: scilaunch clean, todo, readme, config, add
-    if len(sys.argv) > 1 and sys.argv[1] in SUBCOMMANDS:
-        return run_command(SUBCOMMANDS[sys.argv[1]], sys.argv[2:])
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in COMMANDS:
+        return run_command(COMMANDS[argv[0]], argv[1:])
 
-    # Parse arguments
-    parser = argparse.ArgumentParser(
-        prog="scilaunch",
-        usage=(
-            "%(prog)s [-h] [-o OUT_DIR] [--no-template-check] [-v] [-V] [PARENT_DIR]\n"
-            "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
-            "       %(prog)s todo [-h] [PROJECT_DIR]\n"
-            "       %(prog)s readme [-h] [PROJECT_DIR]\n"
-            "       %(prog)s config [-h] [-l | -p] [KEY VALUE]\n"
-            "       %(prog)s add author [-h] [PROJECT_DIR]"
-        ),
-        # Subcommands are dispatched above (`scilaunch PARENT_DIR` must keep working), so list them here for the help
-        description=(
-            "Create a research project structure, or tidy up an existing one.\n\n"
-            "commands:\n"
-            "  clean       Review and delete the example files of a project in stages\n"
-            "              (see: scilaunch clean --help)\n"
-            "  todo        List the open TODOs that the template left in a project\n"
-            "              (see: scilaunch todo --help)\n"
-            "  readme      List the README sections of a project that still need text\n"
-            "              (see: scilaunch readme --help)\n"
-            "  config      Show or change your defaults for new projects in ~/.cookiecutterrc\n"
-            "              (see: scilaunch config --help)\n"
-            "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README.md)\n"
-            "              (see: scilaunch add author --help)"
-        ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "out",
-        metavar="PARENT_DIR",
-        type=str,
-        nargs="?",
-        default=Path.cwd(),
-        help="Parent directory of the new project (default: current directory)",
-    )
-    parser.add_argument("-o", "--out-dir", type=str, help="Parent directory of the new project (same as PARENT_DIR)")
-    parser.add_argument("--out_dir", dest="out_dir", type=str, help=argparse.SUPPRESS)  # former spelling
-    parser.add_argument(
-        "--no-template-check",
-        action="store_true",
-        help="Skip the update check of the local template clone (~/.cookiecutters/research-project)",
-    )
-    parser.add_argument("-v", "--verbose", action=argparse.BooleanOptionalAction, default=False, help="verbose output")
-    parser.add_argument(
-        "-V",
-        "--version",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help="Display scilaunch version information",
-    )
+    parser = build_create_parser()
+    if argv and argv[0] == "help":
+        parser.print_help()
+        return 0
+    flags, unknown = parser.parse_known_args(argv)
+    words = [arg for arg in unknown if not arg.startswith("-")]
+    if words:
+        _print_error(unknown_command_message(words[0]))
+        return 2
+    if unknown:
+        parser.error(f"unrecognized arguments: {' '.join(unknown)}")
 
-    FLAGS = parser.parse_args()
-
-    if FLAGS.version:
+    if flags.version:
         try:
             print("scilaunch", version("scilaunch"))
         except PackageNotFoundError:
             print("scilaunch (not installed)")
         return 0
 
-    if FLAGS.out_dir:
-        FLAGS.out = FLAGS.out_dir
-
-    # cookiecutter logs a full traceback if a template hook fails; the hooks explain the reason themselves
-    logging.getLogger("cookiecutter.hooks").setLevel(logging.CRITICAL)
-
     # Create a directory structure for a research project
-    return run_command(
-        create,
-        out_dir=FLAGS.out,
-        check_local_template=not FLAGS.no_template_check,
-        verbose=FLAGS.verbose,
-    )
+    return run_create(flags)
 
 
 # %% __main__  >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o

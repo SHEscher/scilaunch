@@ -283,7 +283,7 @@ def config_main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(
             f"unrecognized arguments: {' '.join(unknown)}\n"
-            "To create a project in a folder named 'config', run `scilaunch ./config` or `scilaunch -o config`."
+            "To create a project in a folder named 'config', run `scilaunch new config`."
         )
     if args.list or args.path:
         if args.key is not None:

@@ -217,7 +217,7 @@ def readme_main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(
             f"unrecognized arguments: {' '.join(unknown)}\n"
-            "To create a project in a folder named 'readme', run `scilaunch ./readme` or `scilaunch -o readme`."
+            "To create a project in a folder named 'readme', run `scilaunch new readme`."
         )
     return readme(project_dir=args.project_dir)
 

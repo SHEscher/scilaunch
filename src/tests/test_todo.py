@@ -136,7 +136,7 @@ def test_main_rejects_unknown_todo_args(monkeypatch, capsys):
     assert exit_info.value.code == 2  # noqa: PLR2004
     err = capsys.readouterr().err
     assert "unrecognized arguments: --all" in err
-    assert "`scilaunch ./todo` or `scilaunch -o todo`" in err
+    assert "`scilaunch new todo`" in err
 
 
 def test_main_help_lists_todo(capsys, monkeypatch):

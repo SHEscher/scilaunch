@@ -575,7 +575,7 @@ def clean_main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(
             f"unrecognized arguments: {' '.join(unknown)}\n"
-            "To create a project in a folder named 'clean', run `scilaunch ./clean` or `scilaunch -o clean`."
+            "To create a project in a folder named 'clean', run `scilaunch new clean`."
         )
     return clean(project_dir=args.project_dir, list_only=args.list, yes=args.yes)
 

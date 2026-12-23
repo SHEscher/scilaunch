@@ -135,7 +135,7 @@ def todo_main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(
             f"unrecognized arguments: {' '.join(unknown)}\n"
-            "To create a project in a folder named 'todo', run `scilaunch ./todo` or `scilaunch -o todo`."
+            "To create a project in a folder named 'todo', run `scilaunch new todo`."
         )
     return todo(project_dir=args.project_dir)
 

@@ -1,7 +1,11 @@
 # Changelog
 
-## 0.5.1
+## 0.6.0
 
+* **changed:** `scilaunch new PARENT_DIR` creates a project in another folder (before: `scilaunch PARENT_DIR`).
+  Plain `scilaunch` still creates a project in the current folder. Any other word after `scilaunch` stops with an
+  error instead of creating a project in a folder of that name (e.g., a typo like `scilaunch claen` suggests
+  `scilaunch clean`), and `scilaunch help` shows the help. `-o PARENT_DIR` still works, for scripts
 * colour the output only on a terminal, and not if the environment variable `NO_COLOR` is set
   (before, a pipe or a log file got the colour codes)
 * drop the dependency `tomli-w`: `scilaunch clean` writes `.scilaunch` with `tomlkit` now

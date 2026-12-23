@@ -93,7 +93,7 @@ scilaunch
 or provide the parent directory of your project by running:
 
 ```shell
-scilaunch PATH/TO/PARENT/DIR  # or: scilaunch -o PATH/TO/PARENT/DIR
+scilaunch new PATH/TO/PARENT/DIR
 ```
 
 Then, you will be asked to provide some information relevant to your project.

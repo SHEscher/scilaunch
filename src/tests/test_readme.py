@@ -160,7 +160,7 @@ def test_main_rejects_unknown_readme_args(monkeypatch, capsys):
     assert exit_info.value.code == 2  # noqa: PLR2004
     err = capsys.readouterr().err
     assert "unrecognized arguments: --fix" in err
-    assert "`scilaunch ./readme` or `scilaunch -o readme`" in err
+    assert "`scilaunch new readme`" in err
 
 
 def test_main_help_lists_readme(capsys, monkeypatch):

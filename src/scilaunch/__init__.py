@@ -1,14 +1,14 @@
 """
 Top-level package for `scilaunch`.
 
-`scilaunch` should be run via the command line:
+`scilaunch` should be run via the command line (`scilaunch -h` lists the commands):
 
-    scilaunch PARENT/DIR
-
+    scilaunch                   # create a project in the current folder
+    scilaunch new PARENT/DIR    # create a project in another folder
 
 Alternatively, use Python's `-m` flag:
 
-    python -m scilaunch.main PARENT/DIR
+    python -m scilaunch.main new PARENT/DIR
 
 Follow the instructions in the terminal to set up the research project.
 """

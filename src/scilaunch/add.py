@@ -461,7 +461,7 @@ def add_main(argv: list[str] | None = None) -> int:
     if unknown:
         parser.error(
             f"unrecognized arguments: {' '.join(unknown)}\n"
-            "To create a project in a folder named 'add', run `scilaunch ./add` or `scilaunch -o add`."
+            "To create a project in a folder named 'add', run `scilaunch new add`."
         )
     author = None
     if args.given_names.strip() or args.family_names.strip():

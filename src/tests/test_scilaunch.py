@@ -615,11 +615,14 @@ def test_main_stopped_by_user(capsys, monkeypatch, error, exit_code, message):
 @pytest.mark.parametrize(
     ("args", "out_dir", "check_local_template"),
     [
-        (["PARENT"], "PARENT", True),
-        (["-o", "PARENT"], "PARENT", True),
+        (["new", "PARENT"], "PARENT", True),
+        (["new", "--no-template-check", "PARENT"], "PARENT", False),
+        (["-o", "PARENT"], "PARENT", True),  # kept for scripts
         (["--out-dir", "PARENT"], "PARENT", True),
         (["--out_dir", "PARENT"], "PARENT", True),  # former spelling, kept as alias
-        (["--no-template-check", "PARENT"], "PARENT", False),
+        (["--no-template-check"], str(Path.cwd()), False),
+        ([], str(Path.cwd()), True),
+        (["new"], str(Path.cwd()), True),
     ],
 )
 def test_main_passes_options_to_create(monkeypatch, args, out_dir, check_local_template):
@@ -629,6 +632,44 @@ def test_main_passes_options_to_create(monkeypatch, args, out_dir, check_local_t
     monkeypatch.setattr(sys, "argv", ["scilaunch", *args])
     assert main.main() == 0
     assert calls == [{"out_dir": out_dir, "check_local_template": check_local_template, "verbose": False}]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["claen"], "Unknown command: 'claen'. Did you mean `scilaunch clean`?"),
+        (["BrainAge"], "To create a project in the folder 'BrainAge', run `scilaunch new BrainAge`"),
+        (["./clean"], "To create a project in the folder './clean', run `scilaunch new ./clean`"),
+        (["-v", "clean"], "Put the command first, e.g., `scilaunch clean ...`."),
+    ],
+)
+def test_main_rejects_unknown_words(capsys, monkeypatch, args, message):
+    """Test that a word after `scilaunch` that is no command stops with a hint, instead of creating a project."""
+    monkeypatch.setattr(main, "create", lambda **_kwargs: pytest.fail("create() must not run"))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", *args])
+    assert main.main() == 2  # noqa: PLR2004
+    assert message in capsys.readouterr().err
+
+
+def test_main_no_suggestion_for_existing_folder(capsys, monkeypatch, tmp_path):
+    """Test that an existing folder gets the hint for `scilaunch new`, but no suggestion of a similar command."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "news").mkdir()
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "news"])
+    assert main.main() == 2  # noqa: PLR2004
+    err = capsys.readouterr().err
+    assert "Did you mean" not in err
+    assert "run `scilaunch new news`" in err
+
+
+def test_main_help_word(capsys, monkeypatch):
+    """Test that `scilaunch help` prints the help (instead of creating a project in a folder 'help')."""
+    monkeypatch.setattr(main, "create", lambda **_kwargs: pytest.fail("create() must not run"))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "help"])
+    assert main.main() == 0
+    out = capsys.readouterr().out
+    assert "scilaunch new [-h] [--no-template-check] [-v] [PARENT_DIR]" in out
+    assert "\n  new         Create a research project structure in a parent folder" in out
 
 
 def test_main_rejects_unknown_option(capsys, monkeypatch):

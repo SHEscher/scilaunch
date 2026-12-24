@@ -1,11 +1,11 @@
-# MkDocs configuration file (inspired by mkdocstrings)
+# MkDocs configuration file
 site_name: scilaunch
 site_description: A tiny program for you, setting up the ground for grand discoveries
 site_url: https://shescher.github.io/scilaunch/
 repo_url: https://github.com/SHEscher/scilaunch
 repo_name: SHEscher/scilaunch
 site_dir: "site"
-watch: [mkdocs.yml, README.md, src/scilaunch]
+watch: [mkdocs.yml, README.md]
 
 validation:
   omitted_files: warn
@@ -16,7 +16,6 @@ nav:
 - Home:
   - Overview: index.md
   - License: license.md
-- Source Code: reference/
 - Development:
     - Changelog: changelog.md
     - Contributing: contributing.md
@@ -68,7 +67,6 @@ theme:
 extra_css:
 - css/style.css
 - css/material.css
-- css/mkdocstrings.css
 
 # Sets the markdown extensions to use in the site.
 markdown_extensions:
@@ -99,39 +97,9 @@ markdown_extensions:
 plugins:
 - search
 - markdown-exec
-- gen-files:
-    scripts:
-    - scripts/gen_ref_nav.py
-- literate-nav:
-    nav_file: SUMMARY.txt
-    implicit_index: true
-- autorefs
 #- coverage:
 #    page_name: coverage
 #    html_report_dir: src/tests/coverage_html_report
-- mkdocstrings:
-    handlers:
-      python:
-        inventories:
-        - https://docs.python.org/3/objects.inv
-        - https://installer.readthedocs.io/en/stable/objects.inv
-        - https://mkdocstrings.github.io/autorefs/objects.inv
-        paths: [src]
-        options:
-          docstring_section_style: table
-          docstring_style: sphinx
-          filters: ["!^_"]
-          heading_level: 1
-          inherited_members: true
-          merge_init_into_class: true
-          separate_signature: true
-          show_root_heading: true
-          show_root_full_path: false
-          show_signature_annotations: true
-          show_symbol_type_heading: true
-          show_symbol_type_toc: true
-          signature_crossrefs: true
-          summary: true
 - minify:
     minify_html: !ENV [DEPLOY, false]
 #- redirects:

@@ -118,6 +118,13 @@ To skip this check (e.g., when you are offline), run:
 scilaunch --no-template-check
 ```
 
+To create a project without questions (e.g., in a script, or by an AI assistant),
+give the answers as `KEY=VALUE` and add `--no-input`:
+
+```shell
+scilaunch new PATH/TO/PARENT/DIR --no-input --variant lite project_name="Brain Age" init_git=false
+```
+
 Run `scilaunch --help` for all options.
 
 ### 📂 Explore your new project

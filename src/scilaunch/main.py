@@ -13,10 +13,27 @@ from cookiecutter.exceptions import CookiecutterException, FailedHookException
 from scilaunch.add import add_main
 from scilaunch.clean import clean_main
 from scilaunch.errors import ScilaunchError
-from scilaunch.project import create
+from scilaunch.project import VARIANTS, create
 from scilaunch.settings import config_main
 from scilaunch.style import RED, RESET
 from scilaunch.todo import todo_main
+
+# %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
+
+# Help for the KEY=VALUE arguments of `scilaunch` and `scilaunch new`
+CONTEXT_HELP = "Answers to the questions of the template (see 'answers' below)"
+ANSWERS_HELP = """answers (KEY=VALUE):
+  Answer the template's questions on the command line: KEY is the name of
+  the question (its variable), VALUE your answer. Quote values with spaces:
+
+    scilaunch new ~/projects --no-input project_name="Brain Age" init_git=no
+
+  The questions (some variants ask only some of them): project_name,
+  project_slug, project_short_description, full_name, email, python_version,
+  package_manager, notebook, example_files, init_git, open_source_license.
+  Without --no-input, the questions are still asked, with your answers as
+  their defaults (confirm them with Enter).
+"""
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -65,7 +82,10 @@ def build_create_parser(new: bool = False) -> argparse.ArgumentParser:
     """
     if new:
         parser = argparse.ArgumentParser(
-            prog="scilaunch new", description="Create a research project structure in a parent folder."
+            prog="scilaunch new",
+            description="Create a research project structure in a parent folder.",
+            epilog=ANSWERS_HELP,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         parser.add_argument(
             "out",
@@ -75,56 +95,103 @@ def build_create_parser(new: bool = False) -> argparse.ArgumentParser:
             default=str(Path.cwd()),
             help="Parent folder of the new project (created if missing; default: current folder)",
         )
+        parser.add_argument("context", metavar="KEY=VALUE", nargs="*", help=CONTEXT_HELP)
     else:
         parser = argparse.ArgumentParser(
             prog="scilaunch",
             usage=(
-                "%(prog)s [-h] [--no-template-check] [-v] [-V]\n"
-                "       %(prog)s new [-h] [--no-template-check] [-v] [PARENT_DIR]\n"
+                "%(prog)s [-h] [--no-input] [--variant VARIANT] [--no-template-check]\n"
+                "                 [-v] [-V] [KEY=VALUE ...]\n"
+                "       %(prog)s new [-h] [--no-input] [--variant VARIANT]\n"
+                "                     [--no-template-check] [-v] [PARENT_DIR] [KEY=VALUE ...]\n"
                 "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
                 "       %(prog)s todo [-h] [--check] [PROJECT_DIR]\n"
                 "       %(prog)s config [-h] [-l | -p] [KEY VALUE]\n"
                 "       %(prog)s add author [-h] [PROJECT_DIR]"
             ),
-            # The commands are dispatched in main(), so they are listed here for the help
+            # The commands are dispatched in main(), so they are listed here for the help (max. 79 characters wide)
             description=(
-                "Create a research project structure in the current folder, or run one of the commands.\n\n"
+                "Create a research project structure, or tidy up an existing one with the\n"
+                "commands below.\n\n"
+                "Just typing `scilaunch` (without a command) asks a few questions about your\n"
+                "new project (e.g., its name, the author, the package manager) and creates its\n"
+                "folder in the current folder. On the very first run, it asks for your defaults\n"
+                "first (saved in ~/.cookiecutterrc; change them later with `scilaunch config`).\n"
+                "For another parent folder, use `scilaunch new`.\n\n"
                 "commands:\n"
                 "  new         Create a research project structure in a parent folder\n"
                 "              (see: scilaunch new --help)\n"
                 "  clean       Review and delete the example files of a project in stages\n"
                 "              (see: scilaunch clean --help)\n"
-                "  todo        List what is left to do in a project: the TODOs that the template left,\n"
-                "              and the README sections that still need text (see: scilaunch todo --help)\n"
-                "  config      Show or change your defaults for new projects in ~/.cookiecutterrc\n"
+                "  todo        List what is left to do in a project: the TODOs that the template\n"
+                "              left, and the README sections that still need text\n"
+                "              (see: scilaunch todo --help)\n"
+                "  config      Show or change your defaults for new projects (~/.cookiecutterrc)\n"
                 "              (see: scilaunch config --help)\n"
-                "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README.md)\n"
+                "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README)\n"
                 "              (see: scilaunch add author --help)"
             ),
+            epilog=ANSWERS_HELP,
             formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         # Kept for scripts: same as `scilaunch new OUT_DIR`
         parser.add_argument("-o", "--out-dir", dest="out", default=str(Path.cwd()), help=argparse.SUPPRESS)
-        parser.add_argument("--out_dir", dest="out", help=argparse.SUPPRESS)  # former spelling
+    parser.add_argument(
+        "--no-input",
+        action="store_true",
+        help="Ask no questions (e.g., in scripts): give your answers as KEY=VALUE arguments (see 'answers' below). "
+        "Questions without an answer get your default from ~/.cookiecutterrc, or else the template's default",
+    )
+    parser.add_argument(
+        "--variant",
+        choices=list(VARIANTS),
+        help="Variant of the template (default: ask, or comprehensive without questions)",
+    )
     parser.add_argument(
         "--no-template-check",
         action="store_true",
         help="Skip the update check of the local template clone (~/.cookiecutters/research-project)",
     )
-    parser.add_argument("-v", "--verbose", action=argparse.BooleanOptionalAction, default=False, help="verbose output")
+    parser.add_argument("-v", "--verbose", action="store_true", help="verbose output")
     if not new:
-        parser.add_argument(
-            "-V",
-            "--version",
-            action=argparse.BooleanOptionalAction,
-            default=False,
-            help="Display scilaunch version information",
-        )
+        parser.add_argument("-V", "--version", action="store_true", help="Display scilaunch version information")
     return parser
 
 
-def run_create(flags: argparse.Namespace) -> int:
-    """Create a project with the parsed options of `scilaunch` or `scilaunch new`."""
+def parse_context(pairs: list[str]) -> dict[str, str]:
+    """
+    Turn KEY=VALUE arguments into answers for the template (e.g., `project_name="Brain Age"`).
+
+    :raises ScilaunchError: If a key is no valid name.
+    """
+    context = {}
+    for pair in pairs:
+        key, _, value = pair.partition("=")
+        if not key.isidentifier():
+            msg = f"Invalid KEY=VALUE argument: {pair!r}. The key must be a template variable, e.g., project_name."
+            raise ScilaunchError(msg)
+        context[key] = value
+    return context
+
+
+def run_create(flags: argparse.Namespace, pairs: list[str]) -> int:
+    """
+    Create a project with the parsed options of `scilaunch` or `scilaunch new`.
+
+    :param flags: Parsed options.
+    :param pairs: KEY=VALUE arguments (answers for the template).
+    """
+    try:
+        context = parse_context(pairs)
+    except ScilaunchError as e:
+        _print_error(str(e))
+        return 2
+    # Only the options that are set are passed on (create() keeps its defaults for the others)
+    options = {
+        "no_input": flags.no_input,
+        "variant": flags.variant,
+        "extra_context": context,
+    }
     # cookiecutter logs a full traceback if a template hook fails; the hooks explain the reason themselves
     logging.getLogger("cookiecutter.hooks").setLevel(logging.CRITICAL)
     return run_command(
@@ -132,12 +199,22 @@ def run_create(flags: argparse.Namespace) -> int:
         out_dir=flags.out,
         check_local_template=not flags.no_template_check,
         verbose=flags.verbose,
+        **{key: value for key, value in options.items() if value},
     )
 
 
 def new_main(argv: list[str] | None = None) -> int:
-    """Run `scilaunch new [PARENT_DIR]` from the command line."""
-    return run_create(build_create_parser(new=True).parse_args(argv))
+    """Run `scilaunch new [PARENT_DIR] [KEY=VALUE ...]` from the command line."""
+    parser = build_create_parser(new=True)
+    flags = parser.parse_intermixed_args(argv)  # options may come between the KEY=VALUE answers
+    pairs = list(flags.context)
+    if "=" in flags.out:  # no PARENT_DIR, only KEY=VALUE arguments
+        pairs.insert(0, flags.out)
+        flags.out = str(Path.cwd())
+    words = [pair for pair in pairs if "=" not in pair]
+    if words:
+        parser.error(f"PARENT_DIR must come before the KEY=VALUE arguments: {' '.join(words)}")
+    return run_create(flags, pairs)
 
 
 # The commands after `scilaunch` (plain `scilaunch` creates a project in the current folder)
@@ -176,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
         scilaunch new PARENT/DIR
 
     To skip the update check of the local template clone (e.g., when offline), add `--no-template-check`.
+    For scripts and agents, `--no-input`, `--variant` and KEY=VALUE answers create a project without questions:
+
+        scilaunch new PARENT/DIR --no-input --variant lite project_name="Brain Age" init_git=false
 
     To review and delete the example files of a project in stages, run (see `scilaunch clean --help`):
 
@@ -208,7 +288,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
     flags, unknown = parser.parse_known_args(argv)
-    words = [arg for arg in unknown if not arg.startswith("-")]
+    pairs = [arg for arg in unknown if not arg.startswith("-") and "=" in arg]  # answers for the template
+    words = [arg for arg in unknown if not arg.startswith("-") and "=" not in arg]
+    unknown = [arg for arg in unknown if arg.startswith("-")]
     if words:
         _print_error(unknown_command_message(words[0]))
         return 2
@@ -223,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # Create a directory structure for a research project
-    return run_create(flags)
+    return run_create(flags, pairs)
 
 
 # %% __main__  >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from cookiecutter.hooks import run_pre_prompt_hook
 from cookiecutter.main import cookiecutter
 
 from scilaunch import rc
@@ -22,6 +23,12 @@ from scilaunch.style import BLUE, GREEN, RED, RESET, UNDERLINE, YELLOW
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 FETCH_TIMEOUT = 10  # seconds to wait for the remote of the local template
+# Variants of the research-project template (`scilaunch --variant`): their folders in the template
+VARIANTS = {
+    "comprehensive": "research-project-comprehensive",
+    "lite": "research-project-lite",
+    "no-python": "research-project-no-python",
+}
 
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -138,11 +145,43 @@ def update_local_template(template: Path, verbose: bool = False) -> None:
         print(f"Your local version of the '{template.name}' template is up-to-date{local_commits}.\n")
 
 
+def run_template(template: Path | str, variant: str | None, out_dir: str | Path, **kwargs) -> None:
+    """
+    Run cookiecutter on the template (or on one of its variants).
+
+    Without a variant, cookiecutter asks for it (with `no_input`: the first one, the comprehensive variant).
+    With a variant of a local template clone, the template's version check (its pre-prompt hook) runs first, as
+    cookiecutter would run it, and the variant is created from the checked copy of the template.
+
+    :param template: Local template clone (Path) or URL of the template.
+    :param variant: Key of `VARIANTS` (None: ask).
+    :param out_dir: Parent folder of the new project.
+    :param kwargs: Keyword arguments passed to `cookiecutter` (e.g., `no_input`, `extra_context`).
+    :raises ScilaunchError: If an answer is not one of the choices of a template variable.
+    """
+    try:
+        if variant is None:
+            cookiecutter(template=str(template), overwrite_if_exists=False, output_dir=str(out_dir), **kwargs)
+            return
+        if not isinstance(template, Path):  # remote template: cookiecutter clones it first
+            cookiecutter(template=template, directory=VARIANTS[variant], output_dir=str(out_dir), **kwargs)
+            return
+        checked = Path(run_pre_prompt_hook(template))  # a temporary copy, if the template has a pre-prompt hook
+        try:
+            cookiecutter(template=str(checked), directory=VARIANTS[variant], output_dir=str(out_dir), **kwargs)
+        finally:
+            if checked != template:
+                shutil.rmtree(checked.parent, ignore_errors=True)  # the temporary folder that holds the copy
+    except ValueError as e:  # e.g., an answer (KEY=VALUE) that is not one of the choices of a template variable
+        raise ScilaunchError(str(e)) from e
+
+
 def create(
     out_dir: str | Path,
     create_cc_rc: bool = True,
     check_local_template: bool = True,
     verbose: bool = False,
+    variant: str | None = None,
     **kwargs,
 ) -> None:
     """
@@ -150,13 +189,15 @@ def create(
 
     :param out_dir: Path to the output directory.
     :type out_dir: str or pathlib.Path
-    :param bool create_cc_rc: Whether to create the `.cookiecutterrc` file.
+    :param bool create_cc_rc: Whether to create the `.cookiecutterrc` file (on the first run). With `no_input`, a
+        missing file is not created, and the questions of the first run are skipped too.
     :param bool check_local_template: Whether to check if the local template is up to date.
     :param bool verbose: Whether to print verbose output.
-    :param dict kwargs: Keyword arguments passed to `cookiecutter`.
+    :param variant: Variant of the template (a key of `VARIANTS`; None: ask).
+    :param dict kwargs: Keyword arguments passed to `cookiecutter` (e.g., `no_input`, `extra_context`).
     """
     # Create the cookiecutterrc file (if not existing)
-    if create_cc_rc:
+    if create_cc_rc and not (kwargs.get("no_input") and not rc.COOKIECUTTERRC.exists()):
         rc.create_cookiecutterrc(verbose=verbose)
 
     # Create the project
@@ -175,7 +216,7 @@ def create(
     # It runs inside the new project folder, so it gets the caller's folder for the `cd` hint (the environment
     # variable PWD is stale if scilaunch was started from another program with a different working directory).
     kwargs["extra_context"] = {"_caller_dir": str(Path.cwd()), **(kwargs.get("extra_context") or {})}
-    cookiecutter(template=str(template), overwrite_if_exists=False, output_dir=str(out_dir), **kwargs)
+    run_template(template, variant, out_dir, **kwargs)
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

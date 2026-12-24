@@ -619,7 +619,6 @@ def test_main_stopped_by_user(capsys, monkeypatch, error, exit_code, message):
         (["new", "--no-template-check", "PARENT"], "PARENT", False),
         (["-o", "PARENT"], "PARENT", True),  # kept for scripts
         (["--out-dir", "PARENT"], "PARENT", True),
-        (["--out_dir", "PARENT"], "PARENT", True),  # former spelling, kept as alias
         (["--no-template-check"], str(Path.cwd()), False),
         ([], str(Path.cwd()), True),
         (["new"], str(Path.cwd()), True),
@@ -668,7 +667,7 @@ def test_main_help_word(capsys, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["scilaunch", "help"])
     assert main.main() == 0
     out = capsys.readouterr().out
-    assert "scilaunch new [-h] [--no-template-check] [-v] [PARENT_DIR]" in out
+    assert "scilaunch new [-h] [--no-input] [--variant VARIANT]" in out
     assert "\n  new         Create a research project structure in a parent folder" in out
 
 
@@ -680,6 +679,123 @@ def test_run_command_reports_os_errors(capsys):
 
     assert main.run_command(no_permission) == 1
     assert "scilaunch stopped: [Errno 13] Permission denied: '/read-only/project'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (
+            ["--no-input", "--variant", "lite", "project_name=Brain Age", "init_git=false"],
+            {
+                "out_dir": str(Path.cwd()),
+                "no_input": True,
+                "variant": "lite",
+                "extra_context": {"project_name": "Brain Age", "init_git": "false"},
+            },
+        ),
+        (
+            ["new", "PARENT", "full_name=Max Mustermann"],
+            {"out_dir": "PARENT", "extra_context": {"full_name": "Max Mustermann"}},
+        ),
+        (
+            ["new", "full_name=Max Mustermann"],
+            {"out_dir": str(Path.cwd()), "extra_context": {"full_name": "Max Mustermann"}},
+        ),
+        (["new", "PARENT", "--variant", "no-python"], {"out_dir": "PARENT", "variant": "no-python"}),
+        (
+            ["new", "PARENT", "a=1", "--no-input", "b=2"],
+            {"out_dir": "PARENT", "no_input": True, "extra_context": {"a": "1", "b": "2"}},
+        ),
+    ],
+)
+def test_main_passes_scripting_options_to_create(monkeypatch, args, expected):
+    """Test that --no-input, --variant and KEY=VALUE answers are passed on to create()."""
+    calls = []
+    monkeypatch.setattr(main, "create", lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", *args])
+    assert main.main() == 0
+    assert calls == [{"check_local_template": True, "verbose": False, **expected}]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["1st=x"], "Invalid KEY=VALUE argument: '1st=x'"),
+        (["new", "a=b", "PARENT"], "PARENT_DIR must come before the KEY=VALUE arguments: PARENT"),
+        (["--variant", "huge"], "invalid choice: 'huge'"),
+        (["--no-verbose"], "unrecognized arguments: --no-verbose"),
+    ],
+)
+def test_main_rejects_wrong_scripting_options(capsys, monkeypatch, args, message):
+    """Test that wrong KEY=VALUE arguments, variants, and removed options stop with a usage error."""
+    monkeypatch.setattr(main, "create", lambda **_kwargs: pytest.fail("create() must not run"))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", *args])
+    try:
+        code = main.main()
+    except SystemExit as e:  # argparse errors
+        code = e.code
+    assert code == 2  # noqa: PLR2004
+    assert message in capsys.readouterr().err
+
+
+def test_create_no_input_skips_first_run(monkeypatch):
+    """Test that create() with no_input neither asks for nor writes the defaults when ~/.cookiecutterrc is missing."""
+    calls = []
+    monkeypatch.setattr(project, "run_template", lambda *args, **kwargs: calls.append((args, kwargs)))
+    project.create("PARENT", check_local_template=False, no_input=True, extra_context={"project_name": "P"})
+    assert not rc.COOKIECUTTERRC.exists()
+    (_template, variant, out_dir), kwargs = calls[0]
+    assert (variant, out_dir, kwargs["no_input"]) == (None, "PARENT", True)
+    assert kwargs["extra_context"]["project_name"] == "P"
+    assert "_caller_dir" in kwargs["extra_context"]
+
+
+def make_template(root: Path, pre_prompt_exit: int = 0) -> Path:
+    """Write a minimal template with a pre-prompt hook and a 'lite' variant (folder names as in VARIANTS)."""
+    (root / "hooks").mkdir(parents=True)
+    (root / "hooks/pre_prompt.py").write_text(f"import sys\nsys.exit({pre_prompt_exit})\n", encoding="utf-8")
+    (root / "cookiecutter.json").write_text('{"templates": {"lite": {"path": "./research-project-lite"}}}')
+    variant = root / project.VARIANTS["lite"]
+    (variant / "{{cookiecutter.project_slug}}").mkdir(parents=True)
+    (variant / "cookiecutter.json").write_text('{"project_slug": "proj", "notebook": ["marimo", "jupyter"]}')
+    (variant / "{{cookiecutter.project_slug}}/README.md").write_text("# {{ cookiecutter.notebook }}\n")
+    return root
+
+
+def test_run_template_variant(tmp_path):
+    """Test that a variant is created from the checked template (after its version check, the pre-prompt hook)."""
+    template = make_template(tmp_path / "template")
+    project.run_template(template, "lite", tmp_path / "out", no_input=True, extra_context={"notebook": "jupyter"})
+    assert (tmp_path / "out/proj/README.md").read_text() == "# jupyter\n"
+
+
+def test_run_template_variant_stops_on_failed_check(tmp_path):
+    """Test that the version check of the template (its pre-prompt hook) also runs with a variant."""
+    template = make_template(tmp_path / "template", pre_prompt_exit=1)
+    with pytest.raises(FailedHookException):
+        project.run_template(template, "lite", tmp_path / "out", no_input=True)
+    assert not (tmp_path / "out").exists()
+
+
+def test_run_template_invalid_choice(tmp_path):
+    """Test that an answer that is not one of the choices of a variable stops with a message (no traceback)."""
+    template = make_template(tmp_path / "template")
+    with pytest.raises(ScilaunchError, match="notebook"):
+        project.run_template(template, "lite", tmp_path / "out", no_input=True, extra_context={"notebook": "emacs"})
+
+
+@pytest.mark.parametrize("args", [["--help"], ["new", "--help"]])
+def test_help_explains_answers(capsys, monkeypatch, args):
+    """Test that the help of `scilaunch` and `scilaunch new` explains the KEY=VALUE answers with an example."""
+    monkeypatch.setattr(sys, "argv", ["scilaunch", *args])
+    with pytest.raises(SystemExit):
+        main.main()
+    out = capsys.readouterr().out
+    assert "answers (KEY=VALUE):" in out
+    if args == ["--help"]:
+        assert "Just typing `scilaunch` (without a command) asks a few questions" in out
+    assert 'project_name="Brain Age"' in out
+    assert "package_manager, notebook, example_files, init_git" in out
 
 
 def test_main_rejects_unknown_option(capsys, monkeypatch):

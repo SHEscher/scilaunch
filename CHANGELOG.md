@@ -8,6 +8,9 @@
   `scilaunch clean`), and `scilaunch help` shows the help. `-o PARENT_DIR` still works, for scripts
 * **changed:** `scilaunch todo` also lists the README sections that still need text, so `scilaunch readme` is gone.
   `scilaunch todo --check` exits with status 1 while TODOs or README sections are left (e.g., in scripts or CI)
+* create a project without questions, e.g., in scripts or by AI assistants: `--no-input`, `--variant`
+  (comprehensive, lite or no-python), and the answers as `KEY=VALUE` (e.g., `project_name="Brain Age"`)
+* **changed:** the options `--no-verbose`, `--no-version` and `--out_dir` (old spelling of `--out-dir`) are gone
 * color the output only on a terminal, and not if the environment variable `NO_COLOR` is set
   (before, a pipe or a log file got the color codes)
 * `scilaunch todo` and `scilaunch add author` find the project folder from a subfolder too, also without a

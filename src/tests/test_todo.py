@@ -154,8 +154,17 @@ def test_main_help_lists_todo(capsys, monkeypatch):
     with pytest.raises(SystemExit):
         main.main()
     out = capsys.readouterr().out
-    assert "scilaunch todo [-h] [PROJECT_DIR]" in out
-    assert "\n  todo        List the open TODOs" in out
+    assert "scilaunch todo [-h] [--check] [PROJECT_DIR]" in out
+    assert "\n  todo        List what is left to do in a project" in out
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END
+
+
+def test_todo_check(project):
+    """Test that `scilaunch todo --check` exits with 1 while TODOs are left, and with 0 once they are done."""
+    assert todo.todo(project, check=True) == 1
+    for file in project.rglob("*"):
+        if file.is_file() and "TODO(scilaunch)" in file.read_text(encoding="utf-8", errors="ignore"):
+            file.write_text(file.read_text(encoding="utf-8").replace("TODO(scilaunch)", "done"), encoding="utf-8")
+    assert todo.todo(project, check=True) == 0

@@ -11,7 +11,7 @@ Run with:
 import sys
 
 import pytest
-from scilaunch import clean, main, readme
+from scilaunch import clean, main, readme, todo
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -97,8 +97,8 @@ def test_parse_readme_ignores_code_blocks():
 
 
 def test_readme_lists_empty_sections_and_hints(project, capsys):
-    """Test the output of `scilaunch readme`, incl. data/README.md, which is not walked otherwise (no git)."""
-    assert readme.readme(project) == 0
+    """Test the README part of `scilaunch todo`, incl. data/README.md, which is not walked otherwise (no git)."""
+    assert readme.readme_report(project) == 4  # noqa: PLR2004 (sections to fill in)
     out = capsys.readouterr().out
     assert "README sections to fill in" in out
     assert "    README.md:13      Project structure: A brief description" in out
@@ -116,7 +116,7 @@ def test_readme_all_filled(project, capsys):
         encoding="utf-8",
     )
     (project / "data/README.md").unlink()
-    assert readme.readme(project) == 0
+    assert readme.readme_report(project) == 0
     out = capsys.readouterr().out
     assert "All 1 README sections are filled." in out
     assert "to fill in" not in out
@@ -126,51 +126,47 @@ def test_readme_without_markers(project, capsys):
     """Test the output for READMEs without scilaunch comments (e.g., of a project created before)."""
     (project / "README.md").write_text("# Project\n\n*An italic text.*\n", encoding="utf-8")
     (project / "data/README.md").unlink()
-    assert readme.readme(project) == 0
+    assert readme.readme_report(project) == 0
     assert "No scilaunch placeholders or hints found" in capsys.readouterr().out
 
 
 def test_readme_without_project_file(tmp_path, capsys):
     """Test that a project without .scilaunch (lite and no-python variants) is checked from its folder."""
     (tmp_path / "README.md").write_text("# P\n\n## A\n\n<!-- scilaunch:placeholder: a -->\n", encoding="utf-8")
-    assert readme.readme(tmp_path) == 0
+    assert todo.todo(tmp_path) == 0
     assert "README.md:5" in capsys.readouterr().out
+    assert todo.todo(tmp_path, check=True) == 1  # a section is left
     (tmp_path / "README.md").unlink()
-    assert readme.readme(tmp_path) == 1
-    assert "Run `scilaunch readme` in the project folder." in capsys.readouterr().out
+    assert todo.todo(tmp_path) == 1
+    assert "Run `scilaunch todo` in the project folder." in capsys.readouterr().out
 
 
-def test_main_dispatches_readme(project, monkeypatch, capsys):
-    """Test that `scilaunch readme` is dispatched from main()."""
-    monkeypatch.setattr(sys, "argv", ["scilaunch", "readme", str(project)])
+def test_main_todo_lists_readme_sections(project, monkeypatch, capsys):
+    """Test that `scilaunch todo` lists the README sections after the TODOs."""
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "todo", str(project)])
     assert main.main() == 0
-    assert "Project structure" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.index("TODO(scilaunch)") < out.index("README sections to fill in")
+    assert "Project structure" in out
 
 
-def test_main_rejects_unknown_readme_args(monkeypatch, capsys):
-    """Test that `scilaunch readme` with unknown args stops with a hint instead of creating a project."""
-
-    def fail(**_kwargs):
-        pytest.fail("create() must not be called")
-
-    monkeypatch.setattr(main, "create", fail)
-    monkeypatch.setattr(sys, "argv", ["scilaunch", "readme", "--fix"])
-    with pytest.raises(SystemExit) as exit_info:
-        main.main()
-    assert exit_info.value.code == 2  # noqa: PLR2004
-    err = capsys.readouterr().err
-    assert "unrecognized arguments: --fix" in err
-    assert "`scilaunch new readme`" in err
+def test_main_readme_points_to_todo(monkeypatch, capsys):
+    """Test that the former command `scilaunch readme` points to `scilaunch todo`."""
+    monkeypatch.setattr(main, "create", lambda **_kwargs: pytest.fail("create() must not run"))
+    monkeypatch.setattr(sys, "argv", ["scilaunch", "readme"])
+    assert main.main() == 2  # noqa: PLR2004
+    assert "`scilaunch readme` is part of `scilaunch todo` now" in capsys.readouterr().err
 
 
-def test_main_help_lists_readme(capsys, monkeypatch):
-    """Test that `scilaunch --help` lists the readme command."""
+def test_main_help_lists_todo_with_readme_sections(capsys, monkeypatch):
+    """Test that `scilaunch --help` describes that `scilaunch todo` lists the README sections too."""
     monkeypatch.setattr(sys, "argv", ["scilaunch", "--help"])
     with pytest.raises(SystemExit):
         main.main()
     out = capsys.readouterr().out
-    assert "scilaunch readme [-h] [PROJECT_DIR]" in out
-    assert "\n  readme      List the README sections" in out
+    assert "scilaunch todo [-h] [--check] [PROJECT_DIR]" in out
+    assert "README sections that still need text" in out
+    assert "scilaunch readme" not in out
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

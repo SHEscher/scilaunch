@@ -14,7 +14,6 @@ from scilaunch.add import add_main
 from scilaunch.clean import clean_main
 from scilaunch.errors import ScilaunchError
 from scilaunch.project import create
-from scilaunch.readme import readme_main
 from scilaunch.settings import config_main
 from scilaunch.style import RED, RESET
 from scilaunch.todo import todo_main
@@ -83,8 +82,7 @@ def build_create_parser(new: bool = False) -> argparse.ArgumentParser:
                 "%(prog)s [-h] [--no-template-check] [-v] [-V]\n"
                 "       %(prog)s new [-h] [--no-template-check] [-v] [PARENT_DIR]\n"
                 "       %(prog)s clean [-h] [-l] [-y] [PROJECT_DIR]\n"
-                "       %(prog)s todo [-h] [PROJECT_DIR]\n"
-                "       %(prog)s readme [-h] [PROJECT_DIR]\n"
+                "       %(prog)s todo [-h] [--check] [PROJECT_DIR]\n"
                 "       %(prog)s config [-h] [-l | -p] [KEY VALUE]\n"
                 "       %(prog)s add author [-h] [PROJECT_DIR]"
             ),
@@ -96,10 +94,8 @@ def build_create_parser(new: bool = False) -> argparse.ArgumentParser:
                 "              (see: scilaunch new --help)\n"
                 "  clean       Review and delete the example files of a project in stages\n"
                 "              (see: scilaunch clean --help)\n"
-                "  todo        List the open TODOs that the template left in a project\n"
-                "              (see: scilaunch todo --help)\n"
-                "  readme      List the README sections of a project that still need text\n"
-                "              (see: scilaunch readme --help)\n"
+                "  todo        List what is left to do in a project: the TODOs that the template left,\n"
+                "              and the README sections that still need text (see: scilaunch todo --help)\n"
                 "  config      Show or change your defaults for new projects in ~/.cookiecutterrc\n"
                 "              (see: scilaunch config --help)\n"
                 "  add author  Add an author to a project (CITATION.cff, pyproject.toml, README.md)\n"
@@ -149,7 +145,6 @@ COMMANDS = {
     "new": new_main,
     "clean": clean_main,
     "todo": todo_main,
-    "readme": readme_main,
     "config": config_main,
     "add": add_main,
 }
@@ -159,6 +154,8 @@ def unknown_command_message(word: str) -> str:
     """Return the error message for a word after `scilaunch` that is no command (e.g., a typo or a folder)."""
     if word in COMMANDS:
         return f"Put the command first, e.g., `scilaunch {word} ...`."
+    if word == "readme":  # a command of scilaunch 0.4 and 0.5
+        return "`scilaunch readme` is part of `scilaunch todo` now: it lists the README sections after the TODOs."
     msg = f"Unknown command: '{word}'."
     close = difflib.get_close_matches(word, COMMANDS, n=1)
     if close and not Path(word).exists():
@@ -184,13 +181,10 @@ def main(argv: list[str] | None = None) -> int:
 
         scilaunch clean [PROJECT_DIR]
 
-    To list the open TODOs that the template left in a project (marked with `TODO(scilaunch)`), run:
+    To list what is left to do in a project: the TODOs that the template left (marked with `TODO(scilaunch)`),
+    and the README sections that still need text (marked with `scilaunch:placeholder`), run:
 
         scilaunch todo [PROJECT_DIR]
-
-    To list the README sections that still need text (marked with `scilaunch:placeholder`), run:
-
-        scilaunch readme [PROJECT_DIR]
 
     To show or change your default values for new projects (e.g., after a typo), stored in `~/.cookiecutterrc`, run:
 

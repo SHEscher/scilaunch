@@ -1,14 +1,15 @@
 """
-List the open TODOs that the template left in a research project created with `scilaunch`.
+List what is left to do in a research project created with `scilaunch`.
 
 The project template marks the places that need the user's input with `TODO(scilaunch):` comments
 (e.g., the keywords in pyproject.toml). `scilaunch todo` lists them with file and line number.
 Once a TODO is done, delete its marker. Other TODO comments are not listed.
+After them, it lists the README sections that still need text (see `readme.py`).
 
 In a git repository, the tracked files and the untracked files that are not ignored are searched.
 Otherwise, the project folder is searched, except hidden, environment, and build folders, and data/.
 
-    scilaunch todo [PROJECT_DIR]
+    scilaunch todo [PROJECT_DIR] [--check]
 """
 
 # %% Import
@@ -19,6 +20,7 @@ import re
 from typing import TYPE_CHECKING
 
 from scilaunch.common import MAX_SOURCE_SIZE, find_project_dir, no_project_message, project_files
+from scilaunch.readme import readme_report
 from scilaunch.style import BLUE, GREEN, RESET
 
 if TYPE_CHECKING:
@@ -57,11 +59,12 @@ def find_todos(root: Path) -> list[tuple[str, int, str]]:
     return todos
 
 
-def todo(project_dir: str | Path = ".") -> int:
+def todo(project_dir: str | Path = ".", check: bool = False) -> int:
     """
-    List the open `TODO(scilaunch)` markers of a project.
+    List what is left to do in a project: the open `TODO(scilaunch)` markers, and the README sections to fill in.
 
-    :param project_dir: Project directory (or any directory within it, if the project has a .scilaunch file).
+    :param project_dir: Project folder, or a folder within it (see `find_project_dir`).
+    :param check: Whether to exit with status 1 if TODOs or README sections are left (e.g., for scripts).
     :return: exit code
     """
     root = find_project_dir(project_dir)
@@ -70,26 +73,35 @@ def todo(project_dir: str | Path = ".") -> int:
         return 1
 
     todos = find_todos(root)
-    if not todos:
+    if todos:
+        print(f"{BLUE}Open TODOs in '{root.name}' (marked with {MARKER}):{RESET}\n")
+        locations = [f"{file}:{number}" for file, number, _ in todos]
+        width = max(len(location) for location in locations)
+        for location, (_, _, text) in zip(locations, todos, strict=True):
+            print(f"    {location:<{width}}  {text}")
+        print(f"\nOnce a TODO is done, delete its {MARKER} marker.")
+    else:
         print(f"{GREEN}No open {MARKER} markers left in '{root.name}'.{RESET}")
-        return 0
-
-    print(f"{BLUE}Open TODOs in '{root.name}' (marked with {MARKER}):{RESET}\n")
-    locations = [f"{file}:{number}" for file, number, _ in todos]
-    width = max(len(location) for location in locations)
-    for location, (_, _, text) in zip(locations, todos, strict=True):
-        print(f"    {location:<{width}}  {text}")
-    print(f"\nOnce a TODO is done, delete its {MARKER} marker.")
-    return 0
+    print()
+    empty_sections = readme_report(root)
+    return 1 if check and (todos or empty_sections) else 0
 
 
 def build_todo_parser() -> argparse.ArgumentParser:
     """Build the argument parser for `scilaunch todo`."""
     parser = argparse.ArgumentParser(
         prog="scilaunch todo",
-        description=f"List the open TODOs that the template left in a research project (marked with {MARKER}).",
+        description=(
+            f"List what is left to do in a research project: the open TODOs that the template left (marked with "
+            f"{MARKER}), and the README sections that still need text (marked with scilaunch:placeholder)."
+        ),
     )
     parser.add_argument("project_dir", nargs="?", default=".", help="Project directory (default: current directory)")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit with status 1 if TODOs or README sections are left (e.g., in scripts or CI)",
+    )
     return parser
 
 
@@ -102,7 +114,7 @@ def todo_main(argv: list[str] | None = None) -> int:
             f"unrecognized arguments: {' '.join(unknown)}\n"
             "To create a project in a folder named 'todo', run `scilaunch new todo`."
         )
-    return todo(project_dir=args.project_dir)
+    return todo(project_dir=args.project_dir, check=args.check)
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

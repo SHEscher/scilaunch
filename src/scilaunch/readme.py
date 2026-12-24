@@ -9,25 +9,22 @@ The project template describes what belongs in a README section in an HTML comme
 
 Text written below such a placeholder (up to the next heading) fills the section; the comment can stay.
 Hints for the authors (`<!-- scilaunch:hint: ... -->`) can be deleted once they are no longer needed.
-`scilaunch readme` lists the sections that are still empty and the hints that are left.
+`scilaunch todo` lists the sections that are still empty and the hints that are left (after the TODO markers).
 
 In a git repository, the tracked READMEs and the untracked ones that are not ignored are checked. Otherwise, the
 READMEs in the project folder are checked, except in hidden, environment, and build folders, and below data/.
-
-    scilaunch readme [PROJECT_DIR]
 """
 
 # %% Import
 from __future__ import annotations
 
-import argparse
 import bisect
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from scilaunch.clean import NOTE_CLOSE, NOTE_OPEN
-from scilaunch.common import MAX_SOURCE_SIZE, SKIP_TOP_DIRS, find_project_dir, no_project_message, project_files
+from scilaunch.common import MAX_SOURCE_SIZE, SKIP_TOP_DIRS, project_files
 from scilaunch.style import BLUE, GREEN, RESET
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -147,18 +144,13 @@ def print_markers(title: str, entries: list[tuple[str, str]]) -> None:
         print(f"    {location:<{width}}  {description}")
 
 
-def readme(project_dir: str | Path = ".") -> int:
+def readme_report(root: Path) -> int:
     """
-    List the README sections of a project that still need text, and the hints for the authors that are left.
+    Print the README sections of a project that still need text, and the hints for the authors that are left.
 
-    :param project_dir: Project directory (or any directory within it, if the project has a .scilaunch file).
-    :return: exit code
+    :param root: Project folder.
+    :return: number of README sections that still need text
     """
-    root = find_project_dir(project_dir)
-    if root is None:
-        print(no_project_message(project_dir, "readme"))
-        return 1
-
     markers = find_markers(root)
     placeholders = [(file, m) for file, m in markers if m.kind == "placeholder"]
     empty = [(file, m) for file, m in placeholders if not m.filled]
@@ -187,32 +179,7 @@ def readme(project_dir: str | Path = ".") -> int:
             f"{len(placeholders) - len(empty)} of {len(placeholders)} README sections are filled. "
             "Write the text below the placeholder comment (the comment can stay)."
         )
-    return 0
-
-
-def build_readme_parser() -> argparse.ArgumentParser:
-    """Build the argument parser for `scilaunch readme`."""
-    parser = argparse.ArgumentParser(
-        prog="scilaunch readme",
-        description=(
-            "List the README sections of a research project that still need text (marked with "
-            "scilaunch:placeholder), and the hints for the authors that are left (scilaunch:hint)."
-        ),
-    )
-    parser.add_argument("project_dir", nargs="?", default=".", help="Project directory (default: current directory)")
-    return parser
-
-
-def readme_main(argv: list[str] | None = None) -> int:
-    """Run `scilaunch readme` from the command line (exits with status 2 on unrecognized arguments)."""
-    parser = build_readme_parser()
-    args, unknown = parser.parse_known_args(argv)
-    if unknown:
-        parser.error(
-            f"unrecognized arguments: {' '.join(unknown)}\n"
-            "To create a project in a folder named 'readme', run `scilaunch new readme`."
-        )
-    return readme(project_dir=args.project_dir)
+    return len(empty)
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

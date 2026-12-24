@@ -162,8 +162,10 @@ Comments with `scilaunch:hint` hold advice, which you can delete once you no lon
 To list the README sections that still need text, and the hints that are left, run (from within your project):
 
 ```shell
-scilaunch readme
+scilaunch todo
 ```
+
+It lists them after the TODOs that the template left in other files (marked with `TODO(scilaunch)`).
 
 ### 👥 Add authors
 

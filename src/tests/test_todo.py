@@ -30,7 +30,7 @@ PYPROJECT = (
 @pytest.fixture
 def project(tmp_path):
     """Create a project with a .scilaunch file and TODO(scilaunch) markers in pyproject.toml and an R script."""
-    clean.save_manifest(tmp_path, {"template": {"name": "research-project (comprehensive)"}})
+    (tmp_path / clean.MANIFEST_NAME).write_text('[template]\nname = "research-project (comprehensive)"\n')
     (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     (tmp_path / "code/Rscripts").mkdir(parents=True)
     (tmp_path / "code/Rscripts/configs.R").write_text("x <- 1  # TODO(scilaunch)\n", encoding="utf-8")

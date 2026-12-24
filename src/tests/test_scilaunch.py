@@ -809,11 +809,11 @@ def test_main_rejects_unknown_option(capsys, monkeypatch):
 
 
 def test_main_clean_reports_invalid_manifest(tmp_path, capsys, monkeypatch):
-    """Test that `scilaunch clean` reports an invalid `.scilaunch` file without a traceback."""
-    (tmp_path / clean.MANIFEST_NAME).write_text("[[examples]\n", encoding="utf-8")
+    """Test that `scilaunch clean` reports an invalid `.scilaunch.examples` file without a traceback."""
+    (tmp_path / clean.EXAMPLES_NAME).write_text("[[examples]\n", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["scilaunch", "clean", str(tmp_path)])
     assert main.main() == 1
-    assert f"'{tmp_path / clean.MANIFEST_NAME}' is not valid TOML" in capsys.readouterr().err
+    assert f"'{tmp_path / clean.EXAMPLES_NAME}' is not valid TOML" in capsys.readouterr().err
 
 
 # o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o END

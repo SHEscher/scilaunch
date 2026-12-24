@@ -18,4 +18,4 @@ __version__ = "0.5.0"
 
 # Raised whenever the research-project template starts to rely on a new scilaunch feature (scilaunch <= 0.3.1 count
 # as 1). The template's pre-prompt hook stops with an update hint if this is lower than the value it requires.
-TEMPLATE_API = 2
+TEMPLATE_API = 3

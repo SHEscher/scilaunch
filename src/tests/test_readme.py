@@ -63,7 +63,7 @@ Run `uv sync`.
 @pytest.fixture
 def project(tmp_path):
     """Create a project with a .scilaunch file and READMEs with scilaunch placeholders and hints."""
-    clean.save_manifest(tmp_path, {"template": {"name": "research-project (comprehensive)"}})
+    (tmp_path / clean.MANIFEST_NAME).write_text('[template]\nname = "research-project (comprehensive)"\n')
     (tmp_path / "README.md").write_text(README, encoding="utf-8")
     (tmp_path / "data/sub-01").mkdir(parents=True)
     (tmp_path / "data/README.md").write_text(

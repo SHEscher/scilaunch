@@ -26,8 +26,10 @@ if TYPE_CHECKING:
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
-# Project file of a research project created with scilaunch (it tags the example files of the template)
+# Project file of a research project created with scilaunch (tracked by git: the template, its version, ...)
 MANIFEST_NAME = ".scilaunch"
+# Local file with the example files of this copy of the project, for `scilaunch clean` (ignored by git)
+EXAMPLES_NAME = ".scilaunch.examples"
 
 # The scilaunch badge and the note for AI assistants mark the main README.md of a project (see `find_project_dir`)
 PROJECT_README_MARKER = re.compile(r"shescher\.github\.io/scilaunch|<!--[ \t]*scilaunch:agents", re.IGNORECASE)
@@ -208,10 +210,10 @@ def project_files(root: Path) -> list[tuple[str, Path]]:
 
 
 def find_project_root(start: str | Path) -> Path | None:
-    """Return the first directory from `start` upwards that contains a `.scilaunch` file (or None)."""
+    """Return the first directory from `start` upwards with a `.scilaunch` (or `.scilaunch.examples`) file, or None."""
     start = Path(start).resolve()
     for directory in (start, *start.parents):
-        if (directory / MANIFEST_NAME).is_file():
+        if (directory / MANIFEST_NAME).is_file() or (directory / EXAMPLES_NAME).is_file():
             return directory
     return None
 

@@ -131,7 +131,8 @@ Run `scilaunch --help` for all options.
 
 The research project template comes with example data, literature, and code to show how to use the structure.
 
-Example files are tagged in the project file `.scilaunch`.
+Example files are tagged in the local file `.scilaunch.examples` (git ignores it).
+The project file `.scilaunch` records the template and its version, and is committed with the project.
 Once you do not need them anymore, just clean them up with:
 
 ```shell

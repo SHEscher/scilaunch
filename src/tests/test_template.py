@@ -30,8 +30,10 @@ def test_protection_rules_are_shared_by_all_variants():
     shared = (TEMPLATE / SHARED).read_text(encoding="utf-8")
     match = re.search(r'^LINES_TO_ADD_TO_GITIGNORE = """(.*?)"""', shared, re.MULTILINE | re.DOTALL)
     assert match, f"no LINES_TO_ADD_TO_GITIGNORE in {SHARED}"
-    for rule in ["data/**", "organization/**", "results/**", "code/configs/_*.toml", ".scilaunch"]:
-        assert rule in match.group(1).splitlines(), rule
+    rules = match.group(1).splitlines()
+    for rule in ["data/**", "organization/**", "results/**", "code/configs/_*.toml", ".scilaunch.examples"]:
+        assert rule in rules, rule
+    assert ".scilaunch" not in rules  # the project file is committed (only the list of example files is local)
     for variant in VARIANTS:
         hook = (TEMPLATE / variant / "hooks/post_gen_project.py").read_text(encoding="utf-8")
         assert "LINES_TO_ADD_TO_GITIGNORE" not in hook, f"{variant}: has its own copy of the protection rules"

@@ -31,7 +31,7 @@ README_AFTER = "## Install\n\nMore text.\n"
 
 @pytest.fixture
 def project(tmp_path):
-    """Create a project with example files in two stages, tagged in a .scilaunch file."""
+    """Create a project with example files in two stages, tagged in .scilaunch.examples (next to .scilaunch)."""
     for file in [*DATA_FILES, *CODE_FILES, "data/README.md", "code/proj/main.py"]:
         (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / file).write_text(f"content of {file}")
@@ -41,8 +41,8 @@ def project(tmp_path):
     def hashes(files):
         return {f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest() for f in files}
 
+    (tmp_path / clean.MANIFEST_NAME).write_text('[template]\nname = "research-project (comprehensive)"\n')
     manifest = {
-        "template": {"name": "research-project (comprehensive)"},
         "examples": [
             {"stage": "Example data", "description": "data", "dirs": ["data/sub-01"], "files": hashes(DATA_FILES)},
             {"stage": "Example code", "description": "code", "dirs": [], "files": hashes(CODE_FILES)},
@@ -168,8 +168,9 @@ def test_clean_everything(project, monkeypatch, capsys):
     answers(monkeypatch, "y", "y")
     assert clean.clean(project) == 0
     assert "examples" not in clean.load_manifest(project)
+    assert not (project / clean.EXAMPLES_NAME).exists()  # an empty list of example files is deleted
     assert clean.clean(project) == 0
-    assert "No example files left" in capsys.readouterr().out
+    assert "No example files listed" in capsys.readouterr().out
 
 
 def test_main_dispatches_clean(project, monkeypatch):
@@ -300,8 +301,8 @@ def test_clean_no_removes_no_dirs(project, monkeypatch):
 
 
 def test_clean_no_leaves_manifest_unchanged(project_with_note, monkeypatch, capsys):
-    """Test that answering 'no' everywhere leaves .scilaunch as it is (incl. comments, formatting and order)."""
-    manifest_file = project_with_note / clean.MANIFEST_NAME
+    """Test that answering 'no' everywhere leaves the examples file as it is (incl. comments, formatting, order)."""
+    manifest_file = project_with_note / clean.EXAMPLES_NAME
     manifest_file.write_text("# my own comment\n" + manifest_file.read_text())
     before = manifest_file.read_bytes()
     answers(monkeypatch, "n", "n")
@@ -311,11 +312,11 @@ def test_clean_no_leaves_manifest_unchanged(project_with_note, monkeypatch, caps
 
 
 def test_clean_keeps_table_order(project_with_note, monkeypatch, capsys):
-    """Test that updating .scilaunch keeps [[examples]] above [[notes]]."""
+    """Test that updating .scilaunch.examples keeps [[examples]] above [[notes]]."""
     answers(monkeypatch, "y", "n")  # stage 1: delete; stage 2: keep
     assert clean.clean(project_with_note) == 0
-    assert f"Updated {clean.MANIFEST_NAME}" in capsys.readouterr().out
-    text = (project_with_note / clean.MANIFEST_NAME).read_text()
+    assert f"Updated {clean.EXAMPLES_NAME}" in capsys.readouterr().out
+    text = (project_with_note / clean.EXAMPLES_NAME).read_text()
     assert text.index("\n[[examples]]") < text.index("\n[[notes]]")  # table lines, not the header comments
     assert [stage["stage"] for stage in clean.load_manifest(project_with_note)["examples"]] == ["Example code"]
 
@@ -376,10 +377,8 @@ def test_clean_removes_note(project_with_note, capsys):
     assert readme == README_BEFORE + README_AFTER
     assert "\n\n\n" not in readme
     assert "Removed the note about the example files from README.md" in capsys.readouterr().out
-    manifest_text = (project / ".scilaunch").read_text()
-    assert "examples" not in manifest_text  # neither the tables nor their header comments
-    assert "notes" not in manifest_text
-    assert manifest_text.startswith(clean.MANIFEST_HEADER)
+    assert not (project / clean.EXAMPLES_NAME).exists()  # nothing left to list: the local file is gone
+    assert (project / clean.MANIFEST_NAME).read_text().startswith("[template]")  # the project file stays
 
 
 def test_clean_keeps_note_while_examples_left(project_with_note):
@@ -390,7 +389,7 @@ def test_clean_keeps_note_while_examples_left(project_with_note):
     assert (project / "README.md").read_bytes() == readme_text().encode()
     manifest = clean.load_manifest(project)
     assert "notes" in manifest
-    assert "[[notes]]" in (project / ".scilaunch").read_text()  # header comment
+    assert "[[notes]]" in (project / clean.EXAMPLES_NAME).read_text()  # header comment
 
 
 def test_clean_list_keeps_note(project_with_note):
@@ -527,14 +526,6 @@ def test_clean_skips_unsafe_note_file(project_with_note, tmp_path_factory, capsy
     assert (project / "README.md").read_bytes() == readme_text().encode()  # not listed: untouched
 
 
-def test_clean_hints_note_of_older_templates(project, capsys):
-    """Test that projects without [[notes]] get a hint to remove the note by hand, and README.md stays."""
-    (project / "README.md").write_text(readme_text())
-    assert clean.clean(project, yes=True) == 0
-    assert "remove the note about the example files from README.md by hand" in capsys.readouterr().out
-    assert (project / "README.md").read_text() == readme_text()
-
-
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 def test_clean_note_commit_hint(project_with_note, capsys):
     """Test that committing the change is mentioned only in a git repository."""
@@ -571,7 +562,7 @@ def test_clean_skips_dangling_symlinks(project):
 )
 def test_clean_reports_broken_project_file(project, examples, message):
     """Test that a broken [[examples]] table stops `scilaunch clean` with a message instead of a traceback."""
-    (project / clean.MANIFEST_NAME).write_text(examples, encoding="utf-8")
+    (project / clean.EXAMPLES_NAME).write_text(examples, encoding="utf-8")
     with pytest.raises(ScilaunchError, match=message):
         clean.clean(project, yes=True)
 
@@ -583,3 +574,25 @@ def test_clean_stage_without_name(project, capsys):
     clean.save_manifest(project, manifest)
     assert clean.clean(project, list_only=True) == 0
     assert "[1/2] Example files: " in capsys.readouterr().out
+
+
+def test_clean_without_examples_file(project, capsys):
+    """Test a project whose example list is missing (e.g., a clone, or no example files were added)."""
+    (project / clean.EXAMPLES_NAME).unlink()
+    assert clean.clean(project, yes=True) == 0
+    assert "No example files listed in" in capsys.readouterr().out
+    assert all((project / file).exists() for file in [*DATA_FILES, *CODE_FILES])  # nothing deleted
+
+
+def test_clean_removes_bib_entry(project, capsys):
+    """Test that the example entry of a BibTeX file (between %-marker lines) is removed with the other notes."""
+    entry = "@Article{Doe2016,\n  title = {An example},\n}\n"
+    bib = f"% Literature\n\n% scilaunch:examples\n{entry}% /scilaunch:examples\n\n@Book{{Own2026,\n}}\n"
+    (project / "literature").mkdir()
+    (project / "literature/proj.bib").write_text(bib, encoding="utf-8")
+    manifest = clean.load_manifest(project)
+    manifest["notes"] = [{"file": "literature/proj.bib", "sha256": clean.note_hash(entry)}]
+    clean.save_manifest(project, manifest)
+    assert clean.clean(project, yes=True) == 0
+    assert (project / "literature/proj.bib").read_text(encoding="utf-8") == "% Literature\n\n@Book{Own2026,\n}\n"
+    assert "Removed the note about the example files from literature/proj.bib" in capsys.readouterr().out

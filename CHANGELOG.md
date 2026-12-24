@@ -11,6 +11,11 @@
 * create a project without questions, e.g., in scripts or by AI assistants: `--no-input`, `--variant`
   (comprehensive, lite or no-python), and the answers as `KEY=VALUE` (e.g., `project_name="Brain Age"`)
 * **changed:** the options `--no-verbose`, `--no-version` and `--out_dir` (old spelling of `--out-dir`) are gone
+* **changed:** the example files of a project are listed in the local file `.scilaunch.examples` (ignored by git),
+  so `.scilaunch` can be committed and shared (template, version, commit). The template 3.2 needs scilaunch 0.6
+* `scilaunch clean` also removes notes between `% scilaunch:examples` lines, e.g., the example entry of the
+  project's BibTeX file
+* the help explains what plain `scilaunch` does, and how to give the answers as `KEY=VALUE`
 * color the output only on a terminal, and not if the environment variable `NO_COLOR` is set
   (before, a pipe or a log file got the color codes)
 * `scilaunch todo` and `scilaunch add author` find the project folder from a subfolder too, also without a

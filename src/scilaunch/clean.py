@@ -1,15 +1,16 @@
 """
 Review and delete the example files of a research project created with `scilaunch`.
 
-The project template tags its example files in the project file `.scilaunch` (with their SHA-256 hash at creation).
-New projects keep this file out of git, since the example files are not committed either.
+The project template tags its example files in the local file `.scilaunch.examples` (with their SHA-256 hash at
+creation), which git ignores, since the example files are not committed either.
 `scilaunch clean` walks through them in stages (e.g., example data, then literature, then code):
 example files that are untouched are deleted after one confirmation per stage.
 Example files that the user might have adopted are asked for one by one (default: keep), that is, files that
 - were modified since creation,
 - are used by other files of the project (e.g., imported), or
 - are tracked by git (the examples are left out of the first commit, so tracking them was a deliberate choice).
-Once no example files are left, it offers to remove the note about them from README.md (listed under [[notes]]).
+Once no example files are left, it offers to remove the notes about them (listed under [[notes]]), e.g., from
+README.md, and the example entry of the project's BibTeX file.
 
     scilaunch clean [PROJECT_DIR] [--list] [--yes]
 """
@@ -28,6 +29,7 @@ from pathlib import Path, PurePosixPath
 import tomlkit
 
 from scilaunch.common import (
+    EXAMPLES_NAME,
     MANIFEST_NAME,
     MAX_SOURCE_SIZE,
     ask_yes_no,
@@ -41,71 +43,90 @@ from scilaunch.style import BLUE, GREEN, RED, RESET, YELLOW
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
-MANIFEST_HEADER = "# scilaunch project file: https://github.com/SHEscher/scilaunch\n"
+EXAMPLES_FILE_HEADER = (
+    "# Example files of this copy of the project, for `scilaunch clean` (git ignores this file):\n"
+    "# https://github.com/SHEscher/scilaunch\n"
+)
 EXAMPLES_HEADER = (
     "# [[examples]] lists the example files of the project template (path = SHA-256 at creation).\n"
     "# Run `scilaunch clean` to review and delete them. Remove an entry to keep a file as your own.\n"
 )
 NOTES_HEADER = (
-    "# [[notes]] marks the note about them in README.md (SHA-256 of its text), removed once they are gone.\n"
+    "# [[notes]] marks the notes about them (e.g., in README.md; SHA-256 of their text), removed once they are gone.\n"
 )
 
-# Marker lines around the note about the example files (e.g., in README.md), invisible in rendered Markdown
-NOTE_OPEN = re.compile(r"^[ \t]*<!--[ \t]*scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
-NOTE_CLOSE = re.compile(r"^[ \t]*<!--[ \t]*/scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
+# Marker lines around a note about the example files: an HTML comment (e.g., in README.md, invisible in rendered
+# Markdown) or a %-comment line (e.g., around the example entry of a BibTeX file, which ignores lines outside entries)
+NOTE_OPEN = re.compile(
+    r"^[ \t]*(?:<!--[ \t]*scilaunch:examples[ \t]*-->|%[ \t]*scilaunch:examples)[ \t]*\r?$", re.MULTILINE
+)
+NOTE_CLOSE = re.compile(
+    r"^[ \t]*(?:<!--[ \t]*/scilaunch:examples[ \t]*-->|%[ \t]*/scilaunch:examples)[ \t]*\r?$", re.MULTILINE
+)
 
 # Files that are searched for references to example files (e.g., imports of an example module)
 SOURCE_SUFFIXES = {".py", ".ipynb", ".r", ".rmd", ".qmd", ".jl", ".m", ".sh", ".toml", ".yaml", ".yml", ".cfg"}
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 
-def load_manifest(root: Path) -> dict:
-    """Load the `.scilaunch` project file (raises ScilaunchError if it is no valid TOML)."""
+def load_toml(path: Path) -> dict:
+    """Load a TOML file (empty if it does not exist; raises ScilaunchError if it is no valid TOML)."""
     try:
-        with (root / MANIFEST_NAME).open("rb") as f:
+        with path.open("rb") as f:
             return tomllib.load(f)
+    except FileNotFoundError:
+        return {}
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        msg = f"'{root / MANIFEST_NAME}' is not valid TOML: {e}\nFix the file (or restore it with git, if tracked)."
+        msg = f"'{path}' is not valid TOML: {e}\nFix the file (or restore it with git, if tracked)."
         raise ScilaunchError(msg) from e
+
+
+def load_manifest(root: Path) -> dict:
+    """Load the list of example files, `.scilaunch.examples` (empty if missing; ScilaunchError if invalid TOML)."""
+    return load_toml(root / EXAMPLES_NAME)
 
 
 def save_manifest(root: Path, manifest: dict) -> bool:
     """
-    Save the `.scilaunch` project file (with header comments for the tables it contains).
+    Save the list of example files, `.scilaunch.examples` (with header comments for the tables it contains).
 
     The file is only written if its content changed, since writing it also changes its formatting
-    (e.g., comments and line breaks).
+    (e.g., comments and line breaks). Once it would be empty, it is deleted.
 
-    :return: whether the file was written
+    :return: whether the file was written (or deleted)
     """
-    path = root / MANIFEST_NAME
+    path = root / EXAMPLES_NAME
+    if not manifest:
+        if path.exists():
+            path.unlink()
+            return True
+        return False
     try:
-        with path.open("rb") as f:
-            if tomllib.load(f) == manifest:
-                return False
-    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
-        pass  # missing or broken file: write it
-    header = MANIFEST_HEADER + (EXAMPLES_HEADER if "examples" in manifest else "")
+        if path.exists() and load_toml(path) == manifest:
+            return False
+    except ScilaunchError:
+        pass  # broken file: write it
+    header = EXAMPLES_FILE_HEADER + (EXAMPLES_HEADER if "examples" in manifest else "")
     header += NOTES_HEADER if "notes" in manifest else ""
     path.write_text(header + "\n" + tomlkit.dumps(manifest), encoding="utf-8")
     return True
 
 
 def check_examples(manifest: dict) -> None:
-    """Check the shape of the [[examples]] tables in `.scilaunch` (raises ScilaunchError if they are broken)."""
+    """Check the shape of the [[examples]] tables in `.scilaunch.examples` (raises ScilaunchError if broken)."""
     examples = manifest.get("examples", [])
     if not isinstance(examples, list) or not all(isinstance(stage, dict) for stage in examples):
-        msg = f"'{MANIFEST_NAME}' is broken: 'examples' must be a list of tables ([[examples]]). Fix the file."
+        msg = f"'{EXAMPLES_NAME}' is broken: 'examples' must be a list of tables ([[examples]]). Fix the file."
         raise ScilaunchError(msg)
     for i, stage in enumerate(examples, start=1):
         files, dirs = stage.get("files", {}), stage.get("dirs", [])
         if not isinstance(files, dict) or not all(isinstance(sha, str) for sha in files.values()):
-            msg = f"'{MANIFEST_NAME}' is broken: [[examples]] table {i} needs a table 'files' (path = SHA-256). "
+            msg = f"'{EXAMPLES_NAME}' is broken: [[examples]] table {i} needs a table 'files' (path = SHA-256). "
             msg += "Fix the file."
             raise ScilaunchError(msg)
         if not isinstance(dirs, list) or not all(isinstance(d, str) for d in dirs):
             msg = (
-                f"'{MANIFEST_NAME}' is broken: 'dirs' of [[examples]] table {i} must be a list of paths. Fix the file."
+                f"'{EXAMPLES_NAME}' is broken: 'dirs' of [[examples]] table {i} must be a list of paths. Fix the file."
             )
             raise ScilaunchError(msg)
 
@@ -377,7 +398,7 @@ def clean_note(root: Path, note: dict, yes: bool = False) -> bool:
     if found is None:
         print(
             f"{YELLOW}The markers of the note about the example files in {file} are incomplete or repeated "
-            f"(<!-- scilaunch:examples --> ... <!-- /scilaunch:examples -->), so it stays. "
+            f"(scilaunch:examples ... /scilaunch:examples), so it stays. "
             f"Remove the note by hand.{RESET}"
         )
         return True
@@ -396,19 +417,8 @@ def clean_note(root: Path, note: dict, yes: bool = False) -> bool:
 
 
 def clean_notes(root: Path, manifest: dict, yes: bool = False) -> None:
-    """
-    Offer to remove the notes about the example files once none are left.
-
-    For projects from older templates (without notes in the project file), print a hint to remove the note by hand.
-    """
+    """Offer to remove the notes about the example files once none are left."""
     if "notes" not in manifest:
-        readme = root / "README.md"
-        if (
-            is_safe_entry(root, "README.md")
-            and readme.is_file()
-            and "scilaunch clean" in readme.read_text(encoding="utf-8", errors="ignore")
-        ):
-            print(f"{YELLOW}You can now remove the note about the example files from README.md by hand.{RESET}")
         return
     kept = [note for note in manifest["notes"] if clean_note(root, note, yes=yes)]
     if kept != manifest["notes"]:
@@ -419,8 +429,13 @@ def clean_notes(root: Path, manifest: dict, yes: bool = False) -> None:
         save_manifest(root, manifest)
 
 
-def nothing_left(root: Path, manifest: dict, skipped: int, list_only: bool = False, yes: bool = False) -> None:
+def nothing_left(root: Path, manifest: dict, list_only: bool = False, yes: bool = False) -> None:
     """Report that no example files are left, untag the ones deleted by hand, and offer to remove the notes."""
+    if not (root / EXAMPLES_NAME).exists():
+        print(f"{GREEN}No example files listed in '{root.name}' (no {EXAMPLES_NAME} file).{RESET}")
+        return
+    files = [file for stage in manifest.get("examples", []) for file in stage.get("files", {})]
+    skipped = sum(not is_safe_entry(root, file) for file in files)
     if skipped:
         print(f"{GREEN}No example files left to delete in '{root.name}' (skipped entries: {skipped}).{RESET}")
     else:
@@ -458,13 +473,13 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
     existing = sorted(file for file in all_examples if file not in unsafe and (root / file).is_file())
     stages = [s for s in manifest.get("examples", []) if any(f in existing for f in s.get("files", {}))]
     if not stages:
-        nothing_left(root, manifest, skipped=len(unsafe), list_only=list_only, yes=yes)
+        nothing_left(root, manifest, list_only=list_only, yes=yes)
         return 0
 
     tracked = tracked_by_git(root, existing)
     sources = load_sources(root, exclude=all_examples)  # references among example files do not count
 
-    print(f"{BLUE}Example files of '{root.name}' (tagged in {MANIFEST_NAME}):{RESET}")
+    print(f"{BLUE}Example files of '{root.name}' (tagged in {EXAMPLES_NAME}):{RESET}")
     for i, stage in enumerate(stages, start=1):
         reasons = {
             file: reasons_to_ask(root, file, sha, tracked, sources)
@@ -480,7 +495,7 @@ def clean(project_dir: str | Path = ".", list_only: bool = False, yes: bool = Fa
 
     if not list_only:
         updated = update_manifest(root, manifest)
-        print(f"\n{GREEN}Done." + (f" Updated {MANIFEST_NAME}." if updated else "") + RESET)
+        print(f"\n{GREEN}Done." + (f" Updated {EXAMPLES_NAME}." if updated else "") + RESET)
         if "examples" not in manifest:
             clean_notes(root, manifest, yes=yes)
     return 0

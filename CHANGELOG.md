@@ -13,8 +13,8 @@
 * **changed:** the options `--no-verbose`, `--no-version` and `--out_dir` (old spelling of `--out-dir`) are gone
 * **changed:** the example files of a project are listed in the local file `.scilaunch.examples` (ignored by git),
   so `.scilaunch` can be committed and shared (template, version, commit). The template 3.2 needs scilaunch 0.6
-* `scilaunch clean` also removes notes between `% scilaunch:examples` lines, e.g., the example entry of the
-  project's BibTeX file
+* `scilaunch clean` also removes the example entry of the project's BibTeX file (between `% scilaunch:examples`
+  lines), without a question while it is untouched, like the example files
 * the help explains what plain `scilaunch` does, and how to give the answers as `KEY=VALUE`
 * color the output only on a terminal, and not if the environment variable `NO_COLOR` is set
   (before, a pipe or a log file got the color codes)

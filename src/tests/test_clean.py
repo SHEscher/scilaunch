@@ -595,4 +595,34 @@ def test_clean_removes_bib_entry(project, capsys):
     clean.save_manifest(project, manifest)
     assert clean.clean(project, yes=True) == 0
     assert (project / "literature/proj.bib").read_text(encoding="utf-8") == "% Literature\n\n@Book{Own2026,\n}\n"
-    assert "Removed the note about the example files from literature/proj.bib" in capsys.readouterr().out
+    assert "Removed the example entry from literature/proj.bib" in capsys.readouterr().out
+
+
+def write_bib_note(project, entry):
+    """Write a BibTeX file with a marked example entry (listed under [[notes]] with the hash of `entry`)."""
+    original = "@Article{Doe2016,\n  title = {An example},\n}\n"
+    bib = f"% Literature\n\n% scilaunch:examples\n{entry}% /scilaunch:examples\n\n@Book{{Own2026,\n}}\n"
+    (project / "literature").mkdir(exist_ok=True)
+    (project / "literature/proj.bib").write_text(bib, encoding="utf-8")
+    manifest = clean.load_manifest(project)
+    manifest["notes"] = [{"file": "literature/proj.bib", "sha256": clean.note_hash(original)}]
+    clean.save_manifest(project, manifest)
+
+
+def test_clean_removes_untouched_bib_entry_without_asking(project, monkeypatch):
+    """Test that the untouched example entry of a BibTeX file is removed without a question (example content)."""
+    write_bib_note(project, "@Article{Doe2016,\n  title = {An example},\n}\n")
+    delete_examples(project)
+    monkeypatch.setattr("builtins.input", lambda _prompt="": pytest.fail("no question expected"))
+    assert clean.clean(project) == 0
+    assert "Doe2016" not in (project / "literature/proj.bib").read_text(encoding="utf-8")
+
+
+def test_clean_asks_for_edited_bib_entry(project, monkeypatch, capsys):
+    """Test that an edited example entry of a BibTeX file is asked for (default: keep)."""
+    write_bib_note(project, "@Article{Doe2016,\n  title = {An example I cite},\n}\n")
+    delete_examples(project)
+    answers(monkeypatch, "")  # Enter: keep
+    assert clean.clean(project) == 0
+    assert "The example entry in literature/proj.bib was edited" in capsys.readouterr().out
+    assert "Doe2016" in (project / "literature/proj.bib").read_text(encoding="utf-8")

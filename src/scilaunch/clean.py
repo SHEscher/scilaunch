@@ -64,6 +64,10 @@ NOTE_CLOSE = re.compile(
     r"^[ \t]*(?:<!--[ \t]*/scilaunch:examples[ \t]*-->|%[ \t]*/scilaunch:examples)[ \t]*\r?$", re.MULTILINE
 )
 
+# Files whose notes are example content (e.g., the example entry of the project's BibTeX file): removed without a
+# question while untouched, like the example files. Notes in other files (e.g., README.md) are asked for.
+EXAMPLE_CONTENT_SUFFIXES = {".bib"}
+
 # Files that are searched for references to example files (e.g., imports of an example module)
 SOURCE_SUFFIXES = {".py", ".ipynb", ".r", ".rmd", ".qmd", ".jl", ".m", ".sh", ".toml", ".yaml", ".yml", ".cfg"}
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -351,23 +355,34 @@ def update_manifest(root: Path, manifest: dict) -> bool:
     return save_manifest(root, manifest)
 
 
+def note_name(file: str) -> str:
+    """Return how a note in the given file is called in messages (e.g., 'the example entry' in a BibTeX file)."""
+    if PurePosixPath(file).suffix.lower() in EXAMPLE_CONTENT_SUFFIXES:
+        return "the example entry"
+    return "the note about the example files"
+
+
 def ask_to_remove_note(file: str, body: str, untouched: bool, yes: bool = False) -> bool | None:
     """
     Ask whether to remove the note about the example files from a file (default: no).
 
-    An untouched note is removed directly with `yes`. An edited note is shown before asking; with `yes`, it is kept.
+    An untouched note is removed directly with `yes`, and so is untouched example content (see
+    `EXAMPLE_CONTENT_SUFFIXES`) without `yes`. An edited note is shown before asking; with `yes`, it is kept.
 
     :return: whether to remove the note; None if it is kept until an interactive run (edited note with `yes`)
     """
+    what = note_name(file)
     if untouched:
-        return yes or ask_yes_no(f"Remove the note about the example files from {file}? [y/N]: ")
+        if yes or what == "the example entry":
+            return True
+        return ask_yes_no(f"Remove the note about the example files from {file}? [y/N]: ")
     if yes:
         print(
-            f"{YELLOW}The note about the example files in {file} was edited, so it stays. "
+            f"{YELLOW}{what.capitalize()} in {file} was edited, so it stays. "
             f"Run `scilaunch clean` without --yes to review it.{RESET}"
         )
         return None
-    print(f"The note about the example files in {file} was edited:")
+    print(f"{what.capitalize()} in {file} was edited:")
     for line in body.strip("\r\n").splitlines():
         print(f"    {line}")
     return ask_yes_no("Remove it anyway? [y/N]: ")
@@ -408,7 +423,7 @@ def clean_note(root: Path, note: dict, yes: bool = False) -> bool:
         return True
     if remove:
         (root / file).write_bytes(cut_note(text, start, end).encode("utf-8"))
-        print(f"{GREEN}Removed the note about the example files from {file}.{RESET}")
+        print(f"{GREEN}Removed {note_name(file)} from {file}.{RESET}")
         if in_git_repo(root):
             print(f"Commit the change to {file} when you are ready.")
     else:

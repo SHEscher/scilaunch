@@ -37,6 +37,12 @@ A more comprehensive contribution guide will be added in the future, in case the
 
 - [ ] extend `docs/`
   - [ ] add brief information & recommendations to docs for all options to choose from
+  - [ ] a quick start with a real example run, and the prerequisites (git, and network on the first run)
+  - [ ] what `scilaunch` leaves on the machine (`~/.cookiecutterrc`, `~/.cookiecutters/research-project`,
+    `~/.cookiecutter_replay`) and how to undo it
+  - [ ] troubleshooting
+  - [ ] Material for MkDocs reaches its end of life in May 2027: move the docs to its successor Zensical
+    (https://zensical.org/docs/compatibility/mkdocs/migration/)
   - [ ] create tutorial videos
 - [ ] allow passing other `cookiecutter` templates
 - [ ] add files in `/.github/ISSUE_TEMPLATE/`
@@ -44,14 +50,22 @@ A more comprehensive contribution guide will be added in the future, in case the
   (`CLAUDE.md` could import it with `@AGENTS.md` instead of a symlink).
   For now, the READMEs of the project cover this.
 - [ ] consider providing agent skills for research projects
-- [ ] `scilaunch config`: respect `COOKIECUTTER_CONFIG`, which `cookiecutter` reads instead of `~/.cookiecutterrc`
-  if it is set (`scilaunch` always uses `~/.cookiecutterrc`, as before `scilaunch config` existed)
+- [ ] respect `COOKIECUTTER_CONFIG`, which `cookiecutter` reads instead of `~/.cookiecutterrc` if it is set:
+  `scilaunch config` always uses `~/.cookiecutterrc`, and creating a project then ignores the defaults in it
+- [ ] CI for the template: render the three variants (e.g., with the package managers none and uv) on Linux, macOS
+  and Windows, and run `scilaunch clean`, `todo` and `add author` on the results; move `main` only at releases
+- [ ] smaller bugs:
+  - [ ] the update of the local template clone could fast-forward an enclosing repository, if the template folder
+    is not a git repository of its own (`project.py`)
+  - [ ] the version check of the template (`hooks/pre_prompt.py`) fails on versions like `3.0.0rc1`
+  - [ ] git output is decoded with the system encoding in some places (a risk on Windows; use UTF-8)
 - [ ] `scilaunch add author`: handle names with commas (e.g., "Doe, Jane") in the `Author(s):` line of the project
   README (the check for an author who is already listed splits the line at commas)
 - [ ] *midterm ideas*: `scilaunch` methods after a project is initialized, e.g.:
   - [ ]  project specific `.scilaunch` file to save project settings (started: it tags the example files;
-    the template records its version and commit there; next: record the answers of a project; note that git
-    ignores the file)
+    the template records its version and commit there; next: record the answers of a project in a place that
+    git tracks, e.g., `[tool.scilaunch]` in `pyproject.toml` or a comment in `README.md`, since clones never see
+    `.scilaunch`)
   - [ ] `scilaunch add license` (runs only the LICENSE template; `scilaunch add author` exists)
   - [ ] `scilaunch docs` create docs website
   - [ ] ...

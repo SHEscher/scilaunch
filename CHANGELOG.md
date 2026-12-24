@@ -17,6 +17,8 @@
 * stop with a message instead of a traceback: on a broken `[[examples]]` table in `.scilaunch`, and when the parent
   folder cannot be written; `scilaunch clean` skips files it cannot read (e.g., a symlink to a missing file)
 * drop the dependency `tomli-w`: `scilaunch clean` writes `.scilaunch` with `tomlkit` now
+* internal: the code for `~/.cookiecutterrc` moved from `project.py` to `rc.py`, and the helpers that several
+  commands share (yes/no answers, git calls with UTF-8 output, finding the project folder) to `common.py`
 
 ## 0.5.0
 

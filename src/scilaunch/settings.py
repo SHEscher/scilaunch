@@ -8,7 +8,8 @@ Show and change the default values for new projects in `~/.cookiecutterrc`, the 
 
 Only the defaults that `scilaunch` asks for when it creates `~/.cookiecutterrc` can be set
 (e.g., the author name and the package manager). Other entries in the file (e.g., `abbreviations`) stay as they are.
-Rewriting the file drops its comments, so the original file is saved next to it the first time (see `BACKUP_SUFFIX`).
+Rewriting the file drops its comments, so the original file is saved next to it the first time
+(see `rc.BACKUP_SUFFIX`). The reading, checking, and writing of the file is in `rc.py`.
 """
 
 # %% Import
@@ -19,86 +20,14 @@ import sys
 
 import yaml
 
-from scilaunch import project
-from scilaunch.add import check_email
+from scilaunch import rc
+from scilaunch.common import write_atomically
 from scilaunch.errors import ScilaunchError
 from scilaunch.style import BLUE, GREEN, GREY, RED, RESET, YELLOW
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
-
-
-def setting_keys(template: dict) -> list[str]:
-    """Return the keys that `scilaunch config` can set (the public variables of the `.cookiecutterrc` template)."""
-    return [key for key in template if not key.startswith("_")]
-
-
-def parse_value(key: str, value: object, template: dict) -> object:
-    """
-    Convert a value for `key` to the type of the template's default, and check it.
-
-    :param key: Key in `default_context` (see `setting_keys`).
-    :param value: Value to check (e.g., typed by the user).
-    :param template: Content of the `cookiecutter.json` file of the `.cookiecutterrc` template.
-    :return: The checked value (booleans as bool, other values as str).
-    :raises ScilaunchError: If the value is not valid for the key.
-    """
-    if value is None:
-        msg = f"'{key}' has no value in the file (it is empty)."
-        raise ScilaunchError(msg)
-    default = template[key]
-    if isinstance(default, bool):
-        val = project._to_bool(value)  # noqa: SLF001
-        if val is None:
-            msg = f"Invalid value for '{key}': {value!r}. Use yes or no (or true or false)."
-            raise ScilaunchError(msg)
-        return val
-    if isinstance(default, list):
-        if value not in default:
-            msg = f"Invalid value for '{key}': {value!r}. Choose one of: {', '.join(default)}."
-            raise ScilaunchError(msg)
-        return value
-    text = str(value).strip()
-    if text and text == str(default):
-        msg = f"'{key}' is still the placeholder {text!r}. Enter your own value."
-        raise ScilaunchError(msg)
-    if key == "email":
-        return check_email(text)  # may be empty: then the projects get no email
-    if not text:
-        msg = f"'{key}' must not be empty."
-        raise ScilaunchError(msg)
-    return text
-
-
-def is_valid(key: str, value: object, template: dict) -> bool:
-    """Check whether a value is valid for `key` (see `parse_value`)."""
-    try:
-        parse_value(key, value, template)
-    except ScilaunchError:
-        return False
-    return True
-
-
-def show_value(value: object) -> str:
-    """Return a value as it is written in `.cookiecutterrc` (e.g., `true` for True)."""
-    return str(value).lower() if isinstance(value, bool) else str(value)
-
-
-def template_default(key: str, template: dict) -> str:
-    """Return the template's default of a key (the first choice of a choice variable)."""
-    default = template[key]
-    return show_value(default[0] if isinstance(default, list) else default)
-
-
-def allowed_values(key: str, template: dict) -> str:
-    """Return the allowed values of a key for prompts and listings (empty for free text)."""
-    default = template[key]
-    if isinstance(default, bool):
-        return "yes/no"
-    if isinstance(default, list):
-        return ", ".join(default)
-    return ""
 
 
 def load_settings() -> tuple[dict, bytes, list[str]]:
@@ -110,17 +39,17 @@ def load_settings() -> tuple[dict, bytes, list[str]]:
     :return: content of the file (with a `default_context` table), its original bytes, and the migrations
     :raises ScilaunchError: If the file does not exist or cannot be read.
     """
-    if not project.COOKIECUTTERRC.exists():
+    if not rc.COOKIECUTTERRC.exists():
         msg = (
-            f"'{project.COOKIECUTTERRC}' does not exist yet. Run `scilaunch config` (or create a project with "
+            f"'{rc.COOKIECUTTERRC}' does not exist yet. Run `scilaunch config` (or create a project with "
             f"`scilaunch`) to set your defaults."
         )
         raise ScilaunchError(msg)
-    config, original = project._read_cookiecutterrc()  # noqa: SLF001
+    config, original = rc.read_cookiecutterrc()
     if config.get("default_context") is None:
         config["default_context"] = {}
     try:
-        migrated = project.migrate_cookiecutterrc(config["default_context"])
+        migrated = rc.migrate_cookiecutterrc(config["default_context"])
     except ScilaunchError:
         migrated = []
         print(
@@ -138,21 +67,21 @@ def save_settings(config: dict, original: bytes, changes: list[str]) -> None:
     :param original: Original bytes of the file (for the backup and its line endings).
     :param changes: Descriptions of the changes, for the report.
     """
-    backup = project._backup_cookiecutterrc(original)  # noqa: SLF001
+    backup = rc.backup_cookiecutterrc(original)
     newline = "\r\n" if b"\r\n" in original else "\n"
     text = yaml.dump(config, sort_keys=False, indent=4, allow_unicode=True)
-    project._write_atomically(project.COOKIECUTTERRC, text, newline)  # noqa: SLF001
-    print(f"{GREEN}\nUpdated {project.COOKIECUTTERRC}: {'; '.join(changes)}.{RESET}")
+    write_atomically(rc.COOKIECUTTERRC, text, newline)
+    print(f"{GREEN}\nUpdated {rc.COOKIECUTTERRC}: {'; '.join(changes)}.{RESET}")
     print(f"{GREY}Your original file: {backup}{RESET}")
 
 
 def list_settings() -> int:
     """Print the defaults for new projects (and mark invalid values)."""
     config, _, migrated = load_settings()
-    template = project._load_template_json()  # noqa: SLF001
+    template = rc.load_template_json()
     default_context = config["default_context"]
-    print(f"{BLUE}Defaults for new projects in {project.COOKIECUTTERRC}:{RESET}\n")
-    keys = setting_keys(template)
+    print(f"{BLUE}Defaults for new projects in {rc.COOKIECUTTERRC}:{RESET}\n")
+    keys = rc.setting_keys(template)
     width = max(len(key) for key in keys)
     invalid = []
     for key in keys:
@@ -160,9 +89,9 @@ def list_settings() -> int:
             print(f"    {key:<{width}}  {GREY}(not set: the template's default applies){RESET}")
             continue
         value = default_context[key]
-        line = f"    {key:<{width}}  {show_value(value)}"
+        line = f"    {key:<{width}}  {rc.show_value(value)}"
         try:
-            parse_value(key, value, template)
+            rc.parse_value(key, value, template)
         except ScilaunchError as e:
             invalid.append(key)
             line += f"  {RED}({e}){RESET}"
@@ -176,72 +105,39 @@ def list_settings() -> int:
 def set_setting(key: str, value: str) -> int:
     """Set one default for new projects (`scilaunch config KEY VALUE`)."""
     config, original, migrated = load_settings()
-    template = project._load_template_json()  # noqa: SLF001
-    keys = setting_keys(template)
+    template = rc.load_template_json()
+    keys = rc.setting_keys(template)
     if key not in keys:
         msg = f"Unknown key: {key!r}. scilaunch config can set: {', '.join(keys)}."
         raise ScilaunchError(msg)
-    new = parse_value(key, value, template)
+    new = rc.parse_value(key, value, template)
     default_context = config["default_context"]
     if key in default_context and default_context[key] == new and type(default_context[key]) is type(new):
-        print(f"{GREEN}'{key}' is already set to '{show_value(new)}'.{RESET}")
+        print(f"{GREEN}'{key}' is already set to '{rc.show_value(new)}'.{RESET}")
         return 0
-    old = show_value(default_context[key]) if key in default_context else "(not set)"
+    old = rc.show_value(default_context[key]) if key in default_context else "(not set)"
     default_context[key] = new
-    save_settings(config, original, [*migrated, f"{key}: {old} -> {show_value(new)}"])
+    save_settings(config, original, [*migrated, f"{key}: {old} -> {rc.show_value(new)}"])
     return 0
-
-
-def ask_setting(key: str, default_context: dict, template: dict) -> object:
-    """
-    Ask for the default of one key. Enter keeps the current value, unless it is invalid.
-
-    :return: the new (checked) value, or the current value if it is kept
-    """
-    current = default_context.get(key)
-    valid = key in default_context and is_valid(key, current, template)
-    allowed = allowed_values(key, template)
-    shown = (
-        show_value(current)
-        if key in default_context
-        else f"not set, template default: {template_default(key, template)}"
-    )
-    prompt = f"{key}" + (f" ({allowed})" if allowed else "") + f" [{shown}]: "
-    if key in default_context and not valid:
-        try:
-            parse_value(key, current, template)
-        except ScilaunchError as e:
-            print(f"{RED}  The current value is invalid. {e}{RESET}")
-    while True:
-        answer = input(prompt).strip()
-        if not answer:
-            if valid or key not in default_context:
-                return current
-            print(f"{RED}  Please enter a valid value.{RESET}")
-            continue
-        try:
-            return parse_value(key, answer, template)
-        except ScilaunchError as e:
-            print(f"{RED}  {e}{RESET}")
 
 
 def configure() -> int:
     """Go through the defaults for new projects one by one (`scilaunch config`)."""
-    if not project.COOKIECUTTERRC.exists():
-        project.create_cookiecutterrc()  # asks for all defaults, the same way as the first `scilaunch` run
+    if not rc.COOKIECUTTERRC.exists():
+        rc.create_cookiecutterrc()  # asks for all defaults, the same way as the first `scilaunch` run
         return 0
     config, original, migrated = load_settings()
-    template = project._load_template_json()  # noqa: SLF001
+    template = rc.load_template_json()
     default_context = config["default_context"]
-    print(f"{BLUE}Defaults for new projects in {project.COOKIECUTTERRC} (press Enter to keep a value):{RESET}\n")
+    print(f"{BLUE}Defaults for new projects in {rc.COOKIECUTTERRC} (press Enter to keep a value):{RESET}\n")
     changes = []
-    for key in setting_keys(template):
-        new = ask_setting(key, default_context, template)
+    for key in rc.setting_keys(template):
+        new = rc.ask_setting(key, default_context, template)
         if new is None and key not in default_context:
             continue  # stays unset
         if key not in default_context or default_context[key] != new or type(default_context[key]) is not type(new):
-            old = show_value(default_context[key]) if key in default_context else "(not set)"
-            changes.append(f"{key}: {old} -> {show_value(new)}")
+            old = rc.show_value(default_context[key]) if key in default_context else "(not set)"
+            changes.append(f"{key}: {old} -> {rc.show_value(new)}")
             default_context[key] = new
     if not changes:
         print(f"\n{GREEN}Nothing changed.{RESET}")
@@ -271,8 +167,8 @@ def build_config_parser() -> argparse.ArgumentParser:
 
 def print_path() -> int:
     """Print the path of `.cookiecutterrc` (only the path on stdout, so it can be passed to an editor)."""
-    print(project.COOKIECUTTERRC)
-    if not project.COOKIECUTTERRC.exists():
+    print(rc.COOKIECUTTERRC)
+    if not rc.COOKIECUTTERRC.exists():
         print(f"{YELLOW}The file does not exist yet. Run `scilaunch config` to create it.{RESET}", file=sys.stderr)
     return 0
 

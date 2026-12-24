@@ -27,8 +27,14 @@ import tomlkit.exceptions
 import yaml
 from tomlkit.items import AoT, Array
 
-from scilaunch import project
-from scilaunch.clean import find_project_dir, in_git_repo, no_project_message
+from scilaunch.common import (
+    ask_yes_no,
+    check_email,
+    find_project_dir,
+    in_git_repo,
+    no_project_message,
+    write_atomically,
+)
 from scilaunch.errors import ScilaunchError
 from scilaunch.style import BLUE, GREEN, RESET, YELLOW
 
@@ -40,10 +46,6 @@ if TYPE_CHECKING:
 README_AUTHORS = re.compile(r"^([ \t]*Author\(s\):[ \t]*)([^\r\n]*?)[ \t]*(?=\r?$)", re.MULTILINE)  # LF or CRLF
 ORCID_PATTERN = re.compile(r"^(?:https?://orcid\.org/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])$")
 CFF_AUTHORS_KEY = re.compile(r"^authors:[ \t]*(#.*)?$")
-# Stricter than the email pattern of CITATION.cff (^[\S]+@[\S]+\.[\S]{2,}$), so a checked address is valid there
-EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]{2,}")
-
-
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
 
@@ -99,15 +101,6 @@ def normalize_orcid(value: str) -> str:
     return f"https://orcid.org/{match.group(1)}"
 
 
-def check_email(value: str) -> str:
-    """Check an email address roughly (empty is fine), and return it without surrounding spaces."""
-    value = value.strip()
-    if value and not EMAIL_PATTERN.fullmatch(value):
-        msg = f"Invalid email address: {value!r}."
-        raise ScilaunchError(msg)
-    return value
-
-
 def read_text(path: Path) -> str:
     """Read a UTF-8 text file without translating its line endings."""
     return path.read_bytes().decode("utf-8")
@@ -115,7 +108,7 @@ def read_text(path: Path) -> str:
 
 def write_text(path: Path, text: str) -> None:
     """Write a UTF-8 text file atomically, exactly as given (no translation of line endings)."""
-    project._write_atomically(path, text, newline="")  # noqa: SLF001
+    write_atomically(path, text, newline="")
 
 
 def newline_of(text: str) -> str:
@@ -352,8 +345,7 @@ def has_project_table(path: Path) -> bool:
 
 def ask_maintainer(author: Author) -> bool:
     """Ask whether to add the author to `maintainers` too (default: yes)."""
-    answer = input(f"Also add {author.name} as maintainer (pyproject.toml)? [Y/n]: ").strip().lower()
-    return answer not in ("n", "no")
+    return ask_yes_no(f"Also add {author.name} as maintainer (pyproject.toml)? [Y/n]: ", default=True)
 
 
 def print_report(root: Path, author: Author, edits: list[Edit]) -> None:

@@ -16,15 +16,9 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 from typing import TYPE_CHECKING
 
-from scilaunch.clean import (
-    MAX_SOURCE_SIZE,
-    find_project_dir,
-    iter_project_files,
-    no_project_message,
-)
+from scilaunch.common import MAX_SOURCE_SIZE, find_project_dir, no_project_message, project_files
 from scilaunch.style import BLUE, GREEN, RESET
 
 if TYPE_CHECKING:
@@ -38,35 +32,6 @@ BINARY_SNIFF_SIZE = 8192  # bytes; files with a NUL byte at the start are treate
 
 
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
-
-
-def git_files(root: Path) -> list[str]:
-    """Return the tracked and the not ignored untracked files of the project (empty if git is not used)."""
-    try:
-        result = subprocess.run(  # noqa: S603
-            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],  # noqa: S607
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError:  # git is not installed
-        return []
-    if result.returncode != 0:  # e.g., not a git repository
-        return []
-    return sorted({file for file in result.stdout.split("\0") if file})
-
-
-def project_files(root: Path) -> list[tuple[str, Path]]:
-    """
-    Return the files to search as (path relative to the root, path).
-
-    The files come from git if it lists any. Otherwise, e.g., if the project folder is ignored by the git repository
-    around it, the project folder is walked.
-    """
-    files = git_files(root)
-    if files:
-        return [(file, root / file) for file in files]
-    return sorted(iter_project_files(root))
 
 
 def find_todos(root: Path) -> list[tuple[str, int, str]]:

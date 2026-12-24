@@ -19,7 +19,7 @@ import scilaunch
 import toml
 import yaml
 from cookiecutter.exceptions import FailedHookException
-from scilaunch import clean, configs, main, project
+from scilaunch import clean, common, configs, main, project, rc
 from scilaunch.errors import ScilaunchError
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -33,13 +33,13 @@ TEMPLATE = {
 
 def write_rc(content: str) -> bytes:
     """Write the (temporary) `.cookiecutterrc` file as UTF-8 and return its bytes."""
-    project.COOKIECUTTERRC.write_bytes(content.encode("utf-8"))
-    return project.COOKIECUTTERRC.read_bytes()
+    rc.COOKIECUTTERRC.write_bytes(content.encode("utf-8"))
+    return rc.COOKIECUTTERRC.read_bytes()
 
 
 def backup_path() -> Path:
     """Return the path of the backup of the (temporary) `.cookiecutterrc` file."""
-    return project.COOKIECUTTERRC.with_name(project.COOKIECUTTERRC.name + project.BACKUP_SUFFIX)
+    return rc.COOKIECUTTERRC.with_name(rc.COOKIECUTTERRC.name + rc.BACKUP_SUFFIX)
 
 
 @pytest.fixture
@@ -88,55 +88,55 @@ def test_configs():
 # scilaunch.project
 def test_tests_use_temporary_home():
     """Test that the autouse fixture keeps the tests away from the real home folder."""
-    assert Path.home() / ".cookiecutterrc" != project.COOKIECUTTERRC
+    assert Path.home() / ".cookiecutterrc" != rc.COOKIECUTTERRC
 
 
 def test__check_str_to_bool():
     """Test _check_str_to_bool()."""
     for val in ["n", "No", "False", "f", "0", "off"]:
-        assert not project._check_str_to_bool(val)
+        assert not common.str_to_bool(val)
 
     for val in ["y", "Yes", "true", "T", "1", "on"]:
-        assert project._check_str_to_bool(val)
+        assert common.str_to_bool(val)
 
     for val in ["a", "b0", "D", "TR", "fA", "g"]:
-        assert project._check_str_to_bool(val) is None
+        assert common.str_to_bool(val) is None
 
 
 def test__check_int_to_bool():
     """Test _check_int_to_bool()."""
     for val in [0, 0.0]:
-        assert not project._check_int_to_bool(val)
+        assert not common.int_to_bool(val)
     for val in [1, 1.0]:
-        assert project._check_int_to_bool(val)
+        assert common.int_to_bool(val)
     for val in [2, 2.0, -1, -1.0]:
-        assert project._check_int_to_bool(val) is None
+        assert common.int_to_bool(val) is None
 
 
 def test_check_booleans_in_cookiecutterrc():
     """Test check_booleans_in_cookiecutterrc()."""
     default_context = {"init_git": "no"}
-    changes = project.check_booleans_in_cookiecutterrc(default_context, TEMPLATE)
+    changes = rc.check_booleans_in_cookiecutterrc(default_context, TEMPLATE)
     assert default_context["init_git"] is False
     assert changes == ["'init_git: no' -> 'init_git: false'"]
 
     # Valid booleans and missing keys are fine
-    assert project.check_booleans_in_cookiecutterrc({"init_git": True}, TEMPLATE) == []
-    assert project.check_booleans_in_cookiecutterrc({}, TEMPLATE) == []
+    assert rc.check_booleans_in_cookiecutterrc({"init_git": True}, TEMPLATE) == []
+    assert rc.check_booleans_in_cookiecutterrc({}, TEMPLATE) == []
 
     with pytest.raises(ScilaunchError, match=r"Invalid value for 'init_git' in '.*\.cookiecutterrc': 'invalid'"):
-        project.check_booleans_in_cookiecutterrc({"init_git": "invalid"}, TEMPLATE)
+        rc.check_booleans_in_cookiecutterrc({"init_git": "invalid"}, TEMPLATE)
 
 
 def test_check_choices_in_cookiecutterrc():
     """Test check_choices_in_cookiecutterrc()."""
-    project.check_choices_in_cookiecutterrc({"package_manager": "uv", "notebook": "jupyter"}, TEMPLATE)
-    project.check_choices_in_cookiecutterrc({}, TEMPLATE)
+    rc.check_choices_in_cookiecutterrc({"package_manager": "uv", "notebook": "jupyter"}, TEMPLATE)
+    rc.check_choices_in_cookiecutterrc({}, TEMPLATE)
 
     with pytest.raises(ScilaunchError, match=r"Invalid value for 'package_manager' in .*: 'poetry'"):
-        project.check_choices_in_cookiecutterrc({"package_manager": "poetry"}, TEMPLATE)
+        rc.check_choices_in_cookiecutterrc({"package_manager": "poetry"}, TEMPLATE)
     with pytest.raises(ScilaunchError, match=r"Invalid value for 'notebook' in .*: 'vscode'"):
-        project.check_choices_in_cookiecutterrc({"notebook": "vscode"}, TEMPLATE)
+        rc.check_choices_in_cookiecutterrc({"notebook": "vscode"}, TEMPLATE)
 
 
 @pytest.mark.parametrize(
@@ -145,26 +145,26 @@ def test_check_choices_in_cookiecutterrc():
 def test_migrate_cookiecutterrc(legacy, package_manager):
     """Test migrate_cookiecutterrc(): create_conda_env true -> conda, false -> none (and the legacy key stays)."""
     default_context = {"create_conda_env": legacy}
-    changes = project.migrate_cookiecutterrc(default_context)
+    changes = rc.migrate_cookiecutterrc(default_context)
     assert default_context == {"create_conda_env": legacy, "package_manager": package_manager}
     assert f"is now 'package_manager: {package_manager}'" in changes[0]
 
     # The second run changes nothing (package_manager is set now)
-    assert project.migrate_cookiecutterrc(default_context) == []
+    assert rc.migrate_cookiecutterrc(default_context) == []
     assert default_context == {"create_conda_env": legacy, "package_manager": package_manager}
 
 
 def test_migrate_cookiecutterrc_keeps_package_manager():
     """Test that migrate_cookiecutterrc() does not overwrite a package manager set by the user."""
     default_context = {"create_conda_env": True, "package_manager": "uv"}
-    assert project.migrate_cookiecutterrc(default_context) == []
+    assert rc.migrate_cookiecutterrc(default_context) == []
     assert default_context["package_manager"] == "uv"
 
 
 def test_migrate_cookiecutterrc_invalid():
     """Test that migrate_cookiecutterrc() stops on values that are no booleans."""
     with pytest.raises(ScilaunchError, match=r"Invalid value for 'create_conda_env' in .*: 'maybe'"):
-        project.migrate_cookiecutterrc({"create_conda_env": "maybe"})
+        rc.migrate_cookiecutterrc({"create_conda_env": "maybe"})
 
 
 @pytest.mark.parametrize(
@@ -180,10 +180,10 @@ def test_migrate_cookiecutterrc_invalid():
 def test_update_cookiecutterrc_accepts_missing_keys(content):
     """Test that update_cookiecutterrc() accepts files with missing keys and leaves valid files untouched."""
     original = write_rc(content)
-    mtime = project.COOKIECUTTERRC.stat().st_mtime_ns
-    project.update_cookiecutterrc()
-    assert project.COOKIECUTTERRC.read_bytes() == original
-    assert project.COOKIECUTTERRC.stat().st_mtime_ns == mtime
+    mtime = rc.COOKIECUTTERRC.stat().st_mtime_ns
+    rc.update_cookiecutterrc()
+    assert rc.COOKIECUTTERRC.read_bytes() == original
+    assert rc.COOKIECUTTERRC.stat().st_mtime_ns == mtime
     assert not backup_path().exists()
 
 
@@ -203,24 +203,24 @@ def test_update_cookiecutterrc_invalid(content, match):
     """Test that update_cookiecutterrc() stops on invalid content (naming the file and key) and changes nothing."""
     original = write_rc(content)
     with pytest.raises(ScilaunchError, match=match):
-        project.update_cookiecutterrc()
-    assert project.COOKIECUTTERRC.read_bytes() == original
+        rc.update_cookiecutterrc()
+    assert rc.COOKIECUTTERRC.read_bytes() == original
     assert not backup_path().exists()
 
 
 def test_update_cookiecutterrc_not_utf8():
     """Test that update_cookiecutterrc() stops on a file that is no UTF-8 text."""
-    project.COOKIECUTTERRC.write_bytes("default_context:\n    full_name: J\u00fcrgen\n".encode("cp1252"))
+    rc.COOKIECUTTERRC.write_bytes("default_context:\n    full_name: J\u00fcrgen\n".encode("cp1252"))
     with pytest.raises(ScilaunchError, match="is not UTF-8 text"):
-        project.update_cookiecutterrc()
+        rc.update_cookiecutterrc()
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
 def test_update_cookiecutterrc_keeps_line_endings(newline):
     """Test that a rewritten `.cookiecutterrc` keeps the line endings of the original file (on all platforms)."""
     write_rc(f"default_context:{newline}    full_name: Jane Doe{newline}    create_conda_env: true{newline}")
-    project.update_cookiecutterrc()
-    updated = project.COOKIECUTTERRC.read_bytes()
+    rc.update_cookiecutterrc()
+    updated = rc.COOKIECUTTERRC.read_bytes()
     assert b"package_manager: conda" in updated  # rewritten
     assert updated.count(newline.encode()) == updated.count(b"\n")  # every line break has the original ending
 
@@ -236,10 +236,10 @@ def test_update_cookiecutterrc_rewrites_once(capsys):
         "    gh: https://github.com/{0}.git\n"
     )
     original = write_rc(content)
-    project.update_cookiecutterrc()
+    rc.update_cookiecutterrc()
     out, _ = capsys.readouterr()
 
-    updated = project.COOKIECUTTERRC.read_bytes()
+    updated = rc.COOKIECUTTERRC.read_bytes()
     assert "full_name: J\u00fcrgen M\u00fcller-\u00d6zt\u00fcrk\n".encode() in updated
     config = yaml.safe_load(updated.decode("utf-8"))
     assert list(config) == ["default_context", "abbreviations"]
@@ -251,25 +251,25 @@ def test_update_cookiecutterrc_rewrites_once(capsys):
     }
     assert "\n    init_git: false\n" in updated.decode("utf-8")  # same indentation style as before
     assert backup_path().read_bytes() == original
-    assert f"Updated {project.COOKIECUTTERRC}: " in out
+    assert f"Updated {rc.COOKIECUTTERRC}: " in out
     assert "'init_git: no' -> 'init_git: false'" in out
     assert f"Your original file: {backup_path()}" in out
     assert "\n" not in out.strip()  # one line
 
     # The second run changes nothing
-    mtime = project.COOKIECUTTERRC.stat().st_mtime_ns
-    project.update_cookiecutterrc()
-    assert project.COOKIECUTTERRC.stat().st_mtime_ns == mtime
+    mtime = rc.COOKIECUTTERRC.stat().st_mtime_ns
+    rc.update_cookiecutterrc()
+    assert rc.COOKIECUTTERRC.stat().st_mtime_ns == mtime
     assert not capsys.readouterr().out
 
     # A later rewrite keeps the first backup
     write_rc("default_context:\n    init_git: 'yes'\n")
-    project.update_cookiecutterrc()
-    assert yaml.safe_load(project.COOKIECUTTERRC.read_text(encoding="utf-8"))["default_context"]["init_git"] is True
+    rc.update_cookiecutterrc()
+    assert yaml.safe_load(rc.COOKIECUTTERRC.read_text(encoding="utf-8"))["default_context"]["init_git"] is True
     assert backup_path().read_bytes() == original
 
     # No temporary files are left behind
-    assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
+    assert not list(rc.COOKIECUTTERRC.parent.glob("*.tmp"))
 
 
 def test_update_cookiecutterrc_atomic(monkeypatch):
@@ -282,9 +282,9 @@ def test_update_cookiecutterrc_atomic(monkeypatch):
 
     monkeypatch.setattr(Path, "replace", failing_replace)
     with pytest.raises(OSError, match="disk full"):
-        project.update_cookiecutterrc()
-    assert project.COOKIECUTTERRC.read_bytes() == original
-    assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
+        rc.update_cookiecutterrc()
+    assert rc.COOKIECUTTERRC.read_bytes() == original
+    assert not list(rc.COOKIECUTTERRC.parent.glob("*.tmp"))
 
 
 def test_update_cookiecutterrc_keeps_symlink(tmp_path):
@@ -292,10 +292,10 @@ def test_update_cookiecutterrc_keeps_symlink(tmp_path):
     target = tmp_path / "dotfiles" / ".cookiecutterrc"
     target.parent.mkdir()
     target.write_text("default_context:\n    init_git: 'no'\n", encoding="utf-8")
-    project.COOKIECUTTERRC.symlink_to(target)
+    rc.COOKIECUTTERRC.symlink_to(target)
 
-    project.update_cookiecutterrc()
-    assert project.COOKIECUTTERRC.is_symlink()
+    rc.update_cookiecutterrc()
+    assert rc.COOKIECUTTERRC.is_symlink()
     assert yaml.safe_load(target.read_text(encoding="utf-8"))["default_context"]["init_git"] is False
     assert not list(target.parent.glob("*.tmp"))
     assert not backup_path().is_symlink()
@@ -306,26 +306,26 @@ def test_create_cookiecutterrc(capsys, temp_cookiecutterrc):
     _ = temp_cookiecutterrc
 
     # Test case when the .cookiecutterrc file is present
-    project.create_cookiecutterrc(verbose=True)
+    rc.create_cookiecutterrc(verbose=True)
     out, _ = capsys.readouterr()  # _ = err
-    assert f"Using existing {project.COOKIECUTTERRC} to fill defaults." in out
-    assert f"Updated {project.COOKIECUTTERRC}: " in out
+    assert f"Using existing {rc.COOKIECUTTERRC} to fill defaults." in out
+    assert f"Updated {rc.COOKIECUTTERRC}: " in out
 
     # Test case when no file is present
-    project.COOKIECUTTERRC.unlink()
-    project.create_cookiecutterrc(no_input=True)
-    default_context = yaml.safe_load(project.COOKIECUTTERRC.read_text(encoding="utf-8"))["default_context"]
+    rc.COOKIECUTTERRC.unlink()
+    rc.create_cookiecutterrc(no_input=True)
+    default_context = yaml.safe_load(rc.COOKIECUTTERRC.read_text(encoding="utf-8"))["default_context"]
     assert default_context["package_manager"] == "pixi"
     assert default_context["init_git"] is True
-    assert not list(project.COOKIECUTTERRC.parent.glob("*.tmp"))
+    assert not list(rc.COOKIECUTTERRC.parent.glob("*.tmp"))
 
 
 def test_create_cookiecutterrc_quotes_values():
     """Test that names and emails with quotes, backslashes, and umlauts give valid YAML in `.cookiecutterrc`."""
     full_name = 'Ann "AJ" O\'Neil-M\u00fcller \\ PhD'
     email = "ann.o'neil@example.com"
-    project.create_cookiecutterrc(no_input=True, extra_context={"full_name": full_name, "email": email})
-    text = project.COOKIECUTTERRC.read_text(encoding="utf-8")
+    rc.create_cookiecutterrc(no_input=True, extra_context={"full_name": full_name, "email": email})
+    text = rc.COOKIECUTTERRC.read_text(encoding="utf-8")
     default_context = yaml.safe_load(text)["default_context"]
     assert default_context["full_name"] == full_name
     assert default_context["email"] == email
@@ -592,7 +592,7 @@ def test_main_reports_invalid_cookiecutterrc(capsys, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["scilaunch"])
     assert main.main() == 1
     out, err = capsys.readouterr()
-    assert f"scilaunch stopped: Invalid value for 'package_manager' in '{project.COOKIECUTTERRC}'" in err
+    assert f"scilaunch stopped: Invalid value for 'package_manager' in '{rc.COOKIECUTTERRC}'" in err
     assert "Choose one of: pixi, uv, conda, pip, none" in err
     assert "Traceback" not in out + err
 

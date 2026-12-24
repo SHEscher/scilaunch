@@ -3,7 +3,7 @@
 # %% Import
 import pytest
 import yaml
-from scilaunch import project
+from scilaunch import rc
 
 # %% Fixtures >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
@@ -18,7 +18,7 @@ def isolated_home(tmp_path_factory, monkeypatch):
     reads the local template clone in `~/.cookiecutters/research-project`.
     """
     home = tmp_path_factory.mktemp("home")  # separate from tmp_path, which tests use as project folder
-    monkeypatch.setattr(project, "COOKIECUTTERRC", home / ".cookiecutterrc")
+    monkeypatch.setattr(rc, "COOKIECUTTERRC", home / ".cookiecutterrc")
 
     config = home / "cookiecutter_config.yaml"
     config.write_text(

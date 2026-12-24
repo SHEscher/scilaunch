@@ -22,22 +22,25 @@ import hashlib
 import os
 import re
 import shutil
-import subprocess
 import tomllib
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
 
 import tomlkit
 
+from scilaunch.common import (
+    MANIFEST_NAME,
+    MAX_SOURCE_SIZE,
+    ask_yes_no,
+    find_project_root,
+    in_git_repo,
+    iter_project_files,
+    tracked_by_git,
+)
 from scilaunch.errors import ScilaunchError
 from scilaunch.style import BLUE, GREEN, RED, RESET, YELLOW
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 
-MANIFEST_NAME = ".scilaunch"
 MANIFEST_HEADER = "# scilaunch project file: https://github.com/SHEscher/scilaunch\n"
 EXAMPLES_HEADER = (
     "# [[examples]] lists the example files of the project template (path = SHA-256 at creation).\n"
@@ -47,92 +50,13 @@ NOTES_HEADER = (
     "# [[notes]] marks the note about them in README.md (SHA-256 of its text), removed once they are gone.\n"
 )
 
-# The scilaunch badge and the note for AI assistants mark the main README.md of a project (see `find_project_dir`)
-PROJECT_README_MARKER = re.compile(r"shescher\.github\.io/scilaunch|<!--[ \t]*scilaunch:agents", re.IGNORECASE)
-
 # Marker lines around the note about the example files (e.g., in README.md), invisible in rendered Markdown
 NOTE_OPEN = re.compile(r"^[ \t]*<!--[ \t]*scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
 NOTE_CLOSE = re.compile(r"^[ \t]*<!--[ \t]*/scilaunch:examples[ \t]*-->[ \t]*\r?$", re.MULTILINE)
 
 # Files that are searched for references to example files (e.g., imports of an example module)
 SOURCE_SUFFIXES = {".py", ".ipynb", ".r", ".rmd", ".qmd", ".jl", ".m", ".sh", ".toml", ".yaml", ".yml", ".cfg"}
-SKIP_DIRS = {"venv", "node_modules", "__pycache__", "build", "dist"}  # plus hidden dirs (.venv, .pixi, .git, ...)
-SKIP_TOP_DIRS = {"data"}  # large data folders at the project root
-MAX_SOURCE_SIZE = 5_000_000  # bytes
-
 # %% Functions >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
-
-
-def find_project_root(start: str | Path) -> Path | None:
-    """Return the first directory from `start` upwards that contains a `.scilaunch` file (or None)."""
-    start = Path(start).resolve()
-    for directory in (start, *start.parents):
-        if (directory / MANIFEST_NAME).is_file():
-            return directory
-    return None
-
-
-def is_project_readme(directory: Path) -> bool:
-    """Check whether `directory` has a README.md with a scilaunch marker (see `PROJECT_README_MARKER`)."""
-    try:
-        text = (directory / "README.md").read_text(encoding="utf-8", errors="ignore")
-    except OSError:  # e.g., no README.md
-        return False
-    return bool(PROJECT_README_MARKER.search(text))
-
-
-def git_top_level(directory: Path) -> Path | None:
-    """Return the top folder of the git repository that contains `directory` (None: no repository, or no git)."""
-    try:
-        result = subprocess.run(  # noqa: S603
-            ["git", "-C", str(directory), "rev-parse", "--show-toplevel"],  # noqa: S607
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-    except OSError:  # git is not installed
-        return None
-    return Path(result.stdout.strip()).resolve() if result.returncode == 0 and result.stdout.strip() else None
-
-
-def find_project_dir(project_dir: str | Path, strict: bool = False) -> Path | None:
-    """
-    Return the project folder (or None).
-
-    That is the first folder from `project_dir` upwards that contains a `.scilaunch` file, or else whose README.md
-    has the scilaunch badge or the note for AI assistants (e.g., in a clone: git does not track `.scilaunch`).
-
-    Unless `strict`, a project without these marks (e.g., from an older template) is found too: the top folder of
-    its git repository, or else `project_dir` itself, if it has a README.md.
-
-    :param project_dir: Folder to start from (e.g., a subfolder of the project).
-    :param strict: Whether only a folder with a `.scilaunch` file or a marked README.md counts (e.g., before
-        a command changes files).
-    """
-    start = Path(project_dir).resolve()
-    root = find_project_root(start)
-    if root is None:
-        root = next((directory for directory in (start, *start.parents) if is_project_readme(directory)), None)
-    if root is None and not strict:
-        top = git_top_level(start)
-        candidates = [top] if top is not None else []
-        root = next((directory for directory in [*candidates, start] if (directory / "README.md").is_file()), None)
-    return root
-
-
-def no_project_message(project_dir: str | Path, command: str, strict: bool = False) -> str:
-    """Return the message for a `project_dir` without a project folder (see `find_project_dir`)."""
-    if strict:
-        return (
-            f"{RED}'{Path(project_dir).resolve()}' is not in a scilaunch project: there is no '{MANIFEST_NAME}' file, "
-            f"and no README.md with the scilaunch badge, in it or its parents. "
-            f"Run `scilaunch {command}` in the project folder.{RESET}"
-        )
-    return (
-        f"{RED}No '{MANIFEST_NAME}' file found in '{Path(project_dir).resolve()}' or its parents, "
-        f"and no README.md in it. Run `scilaunch {command}` in the project folder.{RESET}"
-    )
 
 
 def load_manifest(root: Path) -> dict:
@@ -254,60 +178,6 @@ def cut_note(text: str, start: int, end: int) -> str:
     return "".join(before + after)
 
 
-def in_git_repo(root: Path) -> bool:
-    """Check whether the project is (inside) a git repository."""
-    try:
-        result = subprocess.run(  # noqa: S603
-            ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],  # noqa: S607
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError:  # git is not installed
-        return False
-    return result.returncode == 0 and result.stdout.strip() == "true"
-
-
-def tracked_by_git(root: Path, files: list[str]) -> set[str]:
-    """Return the given files that are tracked by git (committed or staged); empty if git is not used."""
-    if not files:
-        return set()
-    try:
-        result = subprocess.run(  # noqa: S603
-            ["git", "-C", str(root), "ls-files", "-z", "--", *files],  # noqa: S607
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError:  # git is not installed
-        return set()
-    if result.returncode != 0:  # e.g., not a git repository
-        return set()
-    return {file for file in result.stdout.split("\0") if file}
-
-
-def iter_project_files(root: Path) -> Iterator[tuple[str, Path]]:
-    """
-    Yield the files of the project as (path relative to the root, path).
-
-    Hidden folders (e.g., .git, .venv, .pixi), environment and build folders, and data/ at the root are skipped.
-    Symlinked folders are not followed.
-    """
-    for dirpath, dirnames, filenames in os.walk(root):
-        at_root = Path(dirpath) == root
-        dirnames[:] = [
-            d
-            for d in dirnames
-            if not d.startswith(".")
-            and d not in SKIP_DIRS
-            and not d.endswith(".egg-info")
-            and not (at_root and d in SKIP_TOP_DIRS)
-        ]
-        for name in filenames:
-            path = Path(dirpath) / name
-            yield path.relative_to(root).as_posix(), path
-
-
 def load_sources(root: Path, exclude: set[str]) -> dict[str, str]:
     """
     Return the text of the project's source files (code, notebooks, configs), except the excluded files.
@@ -401,14 +271,6 @@ def remove_emptied_dirs(root: Path, dirs: list[str], deleted: list[str]) -> None
         remove_if_emptied(root / directory)
 
 
-def confirm(question: str) -> bool:
-    """Ask a yes/no question (default: no)."""
-    try:
-        return input(f"{question} [y/N]: ").strip().lower() in {"y", "yes"}
-    except EOFError:
-        return False
-
-
 def delete(root: Path, files: list[str]) -> None:
     """Delete the given files of the project."""
     for file in files:
@@ -426,7 +288,7 @@ def clean_stage(root: Path, stage: dict, reasons: dict[str, list[str]], yes: boo
     """
     deleted = []
     untouched = [file for file, why in reasons.items() if not why]
-    if untouched and (yes or confirm(f"  Delete the {len(untouched)} untouched file(s) of this stage?")):
+    if untouched and (yes or ask_yes_no(f"  Delete the {len(untouched)} untouched file(s) of this stage? [y/N]: ")):
         delete(root, untouched)
         deleted.extend(untouched)
     for file, why in reasons.items():
@@ -434,7 +296,7 @@ def clean_stage(root: Path, stage: dict, reasons: dict[str, list[str]], yes: boo
             continue
         if yes:
             print(f"{YELLOW}  Kept {file} ({', '.join(why)}){RESET}")
-        elif confirm(f"  Delete '{file}' ({', '.join(why)})?"):
+        elif ask_yes_no(f"  Delete '{file}' ({', '.join(why)})? [y/N]: "):
             delete(root, [file])
             deleted.append(file)
         else:
@@ -477,7 +339,7 @@ def ask_to_remove_note(file: str, body: str, untouched: bool, yes: bool = False)
     :return: whether to remove the note; None if it is kept until an interactive run (edited note with `yes`)
     """
     if untouched:
-        return yes or confirm(f"Remove the note about the example files from {file}?")
+        return yes or ask_yes_no(f"Remove the note about the example files from {file}? [y/N]: ")
     if yes:
         print(
             f"{YELLOW}The note about the example files in {file} was edited, so it stays. "
@@ -487,7 +349,7 @@ def ask_to_remove_note(file: str, body: str, untouched: bool, yes: bool = False)
     print(f"The note about the example files in {file} was edited:")
     for line in body.strip("\r\n").splitlines():
         print(f"    {line}")
-    return confirm("Remove it anyway?")
+    return ask_yes_no("Remove it anyway? [y/N]: ")
 
 
 def clean_note(root: Path, note: dict, yes: bool = False) -> bool:

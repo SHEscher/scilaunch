@@ -26,16 +26,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from scilaunch.clean import (
-    MAX_SOURCE_SIZE,
-    NOTE_CLOSE,
-    NOTE_OPEN,
-    SKIP_TOP_DIRS,
-    find_project_dir,
-    no_project_message,
-)
+from scilaunch.clean import NOTE_CLOSE, NOTE_OPEN
+from scilaunch.common import MAX_SOURCE_SIZE, SKIP_TOP_DIRS, find_project_dir, no_project_message, project_files
 from scilaunch.style import BLUE, GREEN, RESET
-from scilaunch.todo import project_files
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
 

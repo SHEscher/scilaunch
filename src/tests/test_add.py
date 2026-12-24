@@ -13,7 +13,7 @@ import tomllib
 
 import pytest
 import yaml
-from scilaunch import add, main
+from scilaunch import add, common, main
 from scilaunch.errors import ScilaunchError
 
 # %% Set global vars & paths >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o >><< o
@@ -263,7 +263,7 @@ def test_add_author_interactive_maintainer_default(project, monkeypatch):
 def test_check_email_matches_citation_cff(email):
     """Test that email addresses that CITATION.cff rejects are rejected."""
     with pytest.raises(ScilaunchError, match="Invalid email address"):
-        add.check_email(email)
+        common.check_email(email)
 
 
 def test_add_author_without_project(tmp_path, capsys):
